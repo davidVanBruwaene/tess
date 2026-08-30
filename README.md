@@ -1,10 +1,47 @@
 # TESS — Type-Evaluating Semantic System
 
-A type-driven compositional semantics engine for a Minimalist-grammar fragment of English,
-written in OCaml in 2011. This repository packages the surviving source with dune so that it
-builds on a current compiler, and records honestly what it does and does not do.
+**David Van Bruwaene** · written 2004–2011 · packaged 2026
 
-Original header: *TESS: Type-Evaluating Semantic System v.0.5, March 2011.*
+A type-driven compositional semantics engine for a Minimalist-grammar fragment of English,
+written in OCaml. Original header: *TESS: Type-Evaluating Semantic System v.0.5, March 2011.*
+
+## What this repository is, and what it is not
+
+**The semantics is sealed at 2011.** Not one type, lexical entry, composition rule or logical
+form has been changed. Work on it stopped that year and was not resumed.
+
+**Only the build was modernised.** Four stdlib calls removed from OCaml since 4.01 were
+replaced, and three `#use` directives became module `open`s. Every change is listed in *The
+4.01 → 5.x migration* below, so the diff against the original is auditable line by line. Tests
+round-trip the one function whose body was rewritten.
+
+So: a preserved research artifact that compiles and runs on a current compiler, not a live
+project. It is published because a working 2011 system is more useful preserved than described,
+and because the design position recorded in it is one the author later argued against — see
+*Relation to later work*.
+
+## Why it might be interesting
+
+Three things, stated at their real size rather than inflated.
+
+**The combination is still uncommon.** Minimalist-grammar syntax driving composition, *with*
+plural-sensitive semantics, in one pipeline. The comparable tools split differently: the Lambda
+Calculator composes but takes syntax trees as given; Minimalist-grammar parsers handle the syntax
+and attach semantics afterwards, usually via Curry–Howard; Grail handles plurals but in a
+categorial/Lambek setting rather than a Minimalist one. Whether that gap is worth filling is a
+separate question — it is a small niche and this system does not fill it either, because it
+cannot parse (see *What is missing*).
+
+**It takes a position by declining to take one.** `Fu`, `Part` and `PlurPart` are logical-form
+constructors with a printer and a traversal and *no interpretation*. The system emits
+fusion-shaped displays while staying neutral on whether sums exist. That is a coherent stance,
+not an omission, and it is what later allowed the same ⊕-notation to be kept and reinterpreted
+under a semantics that rejects plural objects outright.
+
+**The type discipline is instructive where it fails.** The datatypes promise more than the
+implementation delivers — a variable's type is decided by the first letter of its name, and
+proper names fall through to the truth-value case. Those are pinned by tests rather than hidden,
+and they are the kind of thing a reader building something similar would rather see than repeat.
 
 ## Quick look
 
