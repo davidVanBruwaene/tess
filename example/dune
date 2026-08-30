@@ -1,0 +1,4 @@
+(executable
+ (name demo)
+ (libraries tesslib)
+ (flags (:standard -w -a)))

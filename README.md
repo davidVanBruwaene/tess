@@ -6,6 +6,34 @@ builds on a current compiler, and records honestly what it does and does not do.
 
 Original header: *TESS: Type-Evaluating Semantic System v.0.5, March 2011.*
 
+## Quick look
+
+```
+$ dune exec example/demo.exe
+
+  read_type (V "x")  = E   (individual)
+  read_type (V "s1") = S   (situation — decided by the name's first letter)
+
+  a lexical entry as a typed lambda:
+  [[gather]] = \x. gather(x)         <E,TF>
+
+  composition:
+  [[gather]](x)                      gather(x)
+  [[gather]](s1) — mismatch          !!!VACUOUS!!!
+
+  plural / mereological logical forms:
+  sum                                [xx (+) yy]
+  fusion                             Fu(xx)
+  mereological part                  x =< xx
+  atomic plural part                 x Atplurpart xx
+
+  the contrast the grammar fragment is about:
+  collective   gather(xx)            gather(xx)
+  distributive                       Forall x Atplurpart xx (sleep(x))
+```
+
+`example/demo.ml` is built and run by `dune build`, so it cannot drift from the library.
+
 ## Status
 
 **It builds and its library is exercised by tests. It does not run end to end.** See *What is
@@ -29,6 +57,32 @@ constructors — `PV` (plural variables), `Plus`, `Fu` (fusion), `PlurPart`, `At
 
 `grammars/grammatical_non_distributivity.ml` is a fragment covering collective predicates
 (*gather*, *congregate*, *overlap*) and the distributive/collective contrast.
+
+## Concepts, briefly
+
+**Syntax.** Categories are `selectee * selector` feature pairs, in the Minimalist-grammar style:
+a head carries features saying what it selects and what it can be selected by, and a derivation
+is a sequence of merges licensed by those features.
+
+**Composition.** `function_application` is bidirectional and type-driven. Given two expressions
+it reads both types; if one is `CF (a, b)` and the other is `a`, it applies — in whichever
+direction fits — and otherwise returns `Vcs ()`, the vacuous element. So a constituent combines
+with its neighbour only when the types line up, and failure is a value rather than an exception.
+
+**Logical forms.** `expression` is the LF language: quantifiers (`D`, `Num`, `PQ`, `Com`),
+connectives, plural variables (`PV`), sums (`Plus`), fusion (`Fu`), and three part-relations
+(`Part`, `PlurPart`, `AtPlurPart`). `readableLF` prints them; `tex_writer` emits LaTeX.
+
+## Repository layout
+
+| path | |
+|---|---|
+| `lib/utilities.ml` | list, string and tree helpers; defines `type tree = Leaf \| Node` |
+| `lib/tess.ml` | the engine — types, LF language, composition, printers (1,675 lines) |
+| `grammars/grammatical_non_distributivity.ml` | the fragment: collective predicates, distributivity |
+| `example/demo.ml` | the worked composition shown above |
+| `test/test_tess.ml` | migration checks and characterisation tests |
+| `archive/` | files excluded from the build — see below |
 
 ## What is missing
 
