@@ -66,10 +66,12 @@ $ dune exec example/demo.exe
 
   the contrast the grammar fragment is about:
   collective   gather(xx)            gather(xx)
-  distributive                       Forall x Atplurpart xx (sleep(x))
+  distributive \x in xx. sleep(x)    Forall x Atplurpart xx (sleep(x))
 ```
 
-`example/demo.ml` is built and run by `dune build`, so it cannot drift from the library.
+`example/demo.ml` is built by `dune build`, so the code cannot drift from the library. The block
+above is transcribed from its output, and `bin/check-readme.sh` refuses if the transcription
+stops matching — prose quoting a program drifts from it otherwise, and this one already had.
 
 ## Status
 
@@ -119,6 +121,7 @@ connectives, plural variables (`PV`), sums (`Plus`), fusion (`Fu`), and three pa
 | `grammars/grammatical_non_distributivity.ml` | the fragment: collective predicates, distributivity |
 | `example/demo.ml` | the worked composition shown above |
 | `test/test_tess.ml` | migration checks and characterisation tests |
+| `bin/check-readme.sh` | refuses if the README's quoted output stops matching the demo |
 | `archive/` | files excluded from the build — see below |
 
 ## What is missing
@@ -199,7 +202,14 @@ ontology, and the type system is where the divergence becomes visible.
 
 ## Building
 
-`dune build`. If your OCaml is installed but unlinked, point `OCAMLLIB` at its `lib/ocaml`.
+```
+dune build              # library, grammar fragment, example
+dune test               # 21 checks
+dune exec example/demo.exe
+./bin/check-readme.sh   # the README's quoted output still matches the demo
+```
+
+If your OCaml is installed but unlinked, point `OCAMLLIB` at its `lib/ocaml`.
 
 ## Licence
 
