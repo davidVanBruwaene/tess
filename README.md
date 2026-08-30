@@ -20,6 +20,22 @@ project. It is published because a working 2011 system is more useful preserved 
 and because the design position recorded in it is one the author later argued against — see
 *Relation to later work*.
 
+## What is 2011 and what is 2026
+
+Everything under `lib/` and `grammars/` is the 2011 system, unchanged apart from the four
+stdlib migrations listed below. `example/`, `test/` and `bin/` are 2026 scaffolding around it —
+a worked demonstration, characterisation tests, and a documentation guard. They add nothing to
+the semantics and exist so the thing can be read and trusted.
+
+**`analysis/` is 2026 work of a different kind: it examines the 2011 engine and reports a
+property of it.** `gap_check.ml` asks whether the shipped lexicon contains a pair whose features
+license a merge that the types refuse. It does — **118 of 282 feature-licensed pairs** — and the
+largest group is adjective + noun, two one-place predicates that compose by *predicate
+modification*, for which the engine has no rule. That result is about this code and could not
+have been written in 2011, so it is kept separate from it and marked as such.
+
+The archive is sealed; the analysis of it is not.
+
 ## Why it might be interesting
 
 Three things, stated at their real size rather than inflated.
@@ -121,6 +137,7 @@ connectives, plural variables (`PV`), sums (`Plus`), fusion (`Fu`), and three pa
 | `grammars/grammatical_non_distributivity.ml` | the fragment: collective predicates, distributivity |
 | `example/demo.ml` | the worked composition shown above |
 | `test/test_tess.ml` | migration checks and characterisation tests |
+| `analysis/gap_check.ml` | 2026: measures where the syntactic and semantic gates disagree |
 | `bin/check-readme.sh` | refuses if the README's quoted output stops matching the demo |
 | `archive/` | files excluded from the build — see below |
 
@@ -206,6 +223,7 @@ ontology, and the type system is where the divergence becomes visible.
 dune build              # library, grammar fragment, example
 dune test               # 21 checks
 dune exec example/demo.exe
+dune exec analysis/gap_check.exe   # where the two gates disagree, over the shipped lexicon
 ./bin/check-readme.sh   # the README's quoted output still matches the demo
 ```
 
