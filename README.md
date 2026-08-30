@@ -172,10 +172,30 @@ worth knowing before extending it.
 
 ## Relation to later work
 
-The semantics keeps plurality in the **expression language** — `Fu`, `Part`, `PlurPart` are
-logical-form constructors with a printer and a traversal and no interpretation. The ontology is
-left undecided, which is a coherent position and not an omission: a system can emit
-fusion-shaped displays while staying neutral on whether sums exist.
+This is the earliest artifact in a continuing line of work on the semantics of plurals, and the
+distance between it and the later work is a specific one worth stating.
+
+**Here, plurality lives in the expression language.** `Fu`, `Part` and `PlurPart` are
+logical-form constructors with a printer and a traversal and no interpretation. The system emits
+fusion-shaped displays while leaving undecided whether there are any sums for them to denote.
+That is a coherent stance rather than an omission — an implementation can be neutral on an
+ontological question its notation appears to settle.
+
+**The later work decides it, and decides against sums.** Under a treatment on which plural
+reference is irreducibly plural — several things referred to, not one further thing — the
+`⊕`-notation survives unchanged and is redefined beneath: `e₁ ⊕ … ⊕ eₙ` names a plurality rather
+than a fusion. What changes is not the notation but what it commits you to.
+
+**And that decision has a consequence this system could not have had.** Once there are no plural
+objects, singular and plural terms cannot share a type: plural reference differs in *how* a term
+refers, not in what it refers to, so the type system has to split where TESS's does not. TESS
+carries `E | S | TF | CF` and handles plurality inside expressions; the later treatment needs
+distinct types for singular and plural individuals and events. The entry stating exhaustivity
+over the members of a plurality is not typeable here, and that is the precise point at which the
+two part company.
+
+So the continuity is in the notation and the composition discipline; the divergence is in the
+ontology, and the type system is where the divergence becomes visible.
 
 ## Building
 
