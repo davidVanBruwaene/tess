@@ -1,0 +1,4 @@
+; 2011 code on a 2026 compiler: warnings are informative, not fatal.
+(library
+ (name tesslib)
+ (flags (:standard -w -a)))

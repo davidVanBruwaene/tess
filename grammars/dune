@@ -1,0 +1,4 @@
+(library
+ (name grammars)
+ (libraries tesslib)
+ (flags (:standard -w -a)))
