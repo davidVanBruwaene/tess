@@ -96,7 +96,7 @@ missing* below before assuming otherwise.
 
 ```
 dune build      # compiles tesslib and grammars, byte and native
-dune test       # 22 checks: the migration, the type discipline, composition
+dune test       # 21 checks + 1 characterisation: migration, types, composition
 ```
 
 ## What it is
@@ -221,7 +221,7 @@ ontology, and the type system is where the divergence becomes visible.
 
 ```
 dune build              # library, grammar fragment, example
-dune test               # 21 checks
+dune test               # 21 checks + 1 characterisation test (see test/)
 dune exec example/demo.exe
 dune exec analysis/gap_check.exe   # where the two gates disagree, over the shipped lexicon
 ./bin/check-readme.sh   # the README's quoted output still matches the demo

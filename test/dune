@@ -1,4 +1,4 @@
-(test
- (name test_tess)
+(tests
+ (names test_tess characterise_reset)
  (libraries tesslib grammars)
  (flags (:standard -w -a)))
