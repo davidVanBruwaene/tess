@@ -1,0 +1,2 @@
+(executable (public_name tess) (name tess) (package tess) (libraries tesslib grammars str))
+(rule (with-stdout-to version.ml (echo "let v = \"%{read-lines:../VERSION}\"\n")))

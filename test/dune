@@ -1,4 +1,1 @@
-(tests
- (names test_tess characterise_reset)
- (libraries tesslib grammars)
- (flags (:standard -w -a)))
+(tests (names test_split test_docs_models) (libraries tesslib grammars str) (flags (:standard -w -a)))

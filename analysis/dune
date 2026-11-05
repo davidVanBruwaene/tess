@@ -1,4 +1,0 @@
-(executable
- (name gap_check)
- (libraries tesslib grammars)
- (flags (:standard -w -a)))
