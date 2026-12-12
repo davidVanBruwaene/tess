@@ -343,6 +343,7 @@ type selectee =
   | KNom2  (* D348: a licensor checking only KNom, landing in the complement as KObj2 does *)
   | KGen  (* D501: the case of the general `a N' subject, checked only by agrs_gen *)
   | TPg  (* D501: the generic present's tense phrase, selected only by agrs_gen *)
+  | TAuxg  (* D506: the copula raised for the general reading's `not' *)
   | KSneg  (* D292: a no-subject's case, checked only by the agrs twin that also licenses an NPI *)
   | PrtPost  (* D290: an additive particle after the verb phrase, also or too *)
   | LvPe  (* D296, D460: a passive participle's clause, agent closed and PSV checked, which only a coordinator selects *)
@@ -397,6 +398,7 @@ type selectee =
   | RsnW | WhRsn  (* D483: `reason' and `what reason', which only that `for' selects *)
   | HVQ  (* D484: an adjunct twin inverted `have' has risen past, checked only by that `have's tense *)
   | WHpp  (* D421: a pied-piped PP's licensee, which only the null P-relativizer checks *)
+  | ToCG | MidG | WHg  (* D511: a to-infinitive with a missing object, which only the verbs that supply it select; the `to DP' before it, whose DP is its subject; the null object operator's licensee, which only that `to' checks *)
   | WHc  (* D422: the contact relative's object operator's licensee, checked only by the null contact relativizer *)
   | SaidW | SaidIs  (* D426: `said' and `is/was said' inside the parenthetical `it is said' *)
   | SoA  (* D427: `so A' before a result that-clause, which only that `that' selects *)
@@ -506,7 +508,7 @@ let selectee_index =
   (JusP, "JusP");
   (VocDP, "VocDP");
   (OCT, "oct");
-  (ToCO, "ToCO");
+  (ToCO, "ToCO"); (ToCG, "ToCG"); (MidG, "MidG"); (WHg, "WHg");
   (BareCO, "BareCO");
   (ToCn, "ToCn");
   (ToCOn, "ToCOn");
@@ -550,7 +552,7 @@ let selectee_index =
   (SLvPt, "SLvPt");
   (AdvTmp, "AdvTmp");
   (DPgm, "DPgm"); (AmtN, "AmtN"); (MoreNN, "MoreNN"); (IdmCare, "IdmCare");
-  (KGen, "KGen"); (TPg, "TPg");
+  (KGen, "KGen"); (TPg, "TPg"); (TAuxg, "TAuxg");
   (AdvF, "AdvF"); (AdvSt, "AdvSt"); (VocS, "VocS"); (NplFew, "NplFew"); (OtherR, "OtherR"); (OneT, "OneT"); (TwoT, "TwoT"); (AnotherR, "AnotherR"); (SuchN, "SuchN"); (BareCN, "BareCN"); (BareCI, "BareCI"); (HVQ, "HVQ"); (DPqw, "DPqw"); (Pqw, "Pqw"); (RsnW, "RsnW"); (WhRsn, "WhRsn"); (ManyW, "ManyW"); (BareCIN, "BareCIN"); (PStr, "PStr"); (OfF, "OfF"); (OfG, "OfG"); (IdmFor, "IdmFor"); (IdmBy, "IdmBy"); (IdmAt, "IdmAt"); (IdmOn, "IdmOn"); (IdmIn, "IdmIn"); (IdmTo, "IdmTo"); (IdmInto, "IdmInto"); (IdmWith, "IdmWith"); (IdmTake, "IdmTake"); (IdmCatch, "IdmCatch"); (JustNowA, "JustNowA"); (JustNowF, "JustNowF"); (JustAs, "JustAs"); (EnoughA, "EnoughA"); (Nany, "Nany"); (Nanypl, "Nanypl"); (NPI, "NPI"); (KNpi, "KNpi"); (KSneg, "KSneg"); (KPw, "KPw"); (KNom, "KNom"); (KNom2, "KNom2"); (PrtPost, "PrtPost"); (LvPe, "LvPe"); (LvPc, "LvPc"); (Vt, "Vt"); (IngNc, "IngNc"); (RecN, "RecN"); (NplRec, "NplRec"); (TPpc, "TPpc"); (TPp, "TPp"); (EvenW, "EvenW"); (AndW, "AndW"); (QtyW, "QtyW"); (CausPq, "CausPq"); (CausPa, "CausPa"); (TmpAw, "TmpAw"); (NegTo, "NegTo"); (AblC, "AblC"); (AbsP, "AbsP"); (ApTo, "ApTo"); (MuchV, "MuchV"); (WellF, "WellF"); (FoaAll, "FoaAll"); (FoaOf, "FoaOf"); (NlaLong, "NlaLong"); (NlaNot, "NlaNot"); (OfDem, "OfDem"); (OfDemR, "OfDemR"); (OfDep, "OfDep"); (NpiIn, "NpiIn"); (NpiThe, "NpiThe"); (NpiBy, "NpiBy"); (NpiAny, "NpiAny"); (SudW, "SudW"); (SudA, "SudA"); (SudOf, "SudOf"); (HapTo, "HapTo"); (HapPass, "HapPass"); (NegI, "NegI"); (NextS, "NextS"); (UsedTo, "UsedTo"); (BetP, "BetP"); (HadB, "HadB"); (PRFB, "prfb"); (PvFor, "PvFor"); (PvForR, "PvForR"); (PvOf, "PvOf"); (PvOfR, "PvOfR"); (RflC, "RflC"); (PStrN, "PStrN"); (PvAt, "PvAt"); (PvAtR, "PvAtR"); (OboOne, "OboOne"); (OboBy, "OboBy"); (OboP, "OboP"); (BabBy, "BabBy"); (BabAnd, "BabAnd"); (MolOrW, "MolOrW"); (MolOr, "MolOr"); (OfMass, "OfMass"); (BitN, "BitN"); (ModE, "ModE"); (AsCl, "AsCl"); (AdvEqP, "AdvEqP"); (BeE, "BeE"); (OfN, "OfN"); (OfNs, "OfNs"); (IdmSo, "IdmSo"); (CompD, "CompD"); (EXC, "EXC"); (VeryN, "VeryN"); (QTagP, "QTagP"); (QTG, "QTG"); (LvPt, "LvPt"); (TmpNpl, "TmpNpl"); (TmpD, "TmpD"); (TmpNr, "TmpNr"); (RoundW, "RoundW"); (ByCop, "ByCop"); (CopAdv, "CopAdv"); (AdjA, "AdjA"); (NA, "NA"); (NplA, "NplA"); (NmassA, "NmassA"); (WHfor, "WHfor"); (WhomC, "WhomC"); (WHw, "WHw"); (CleftL, "CleftL"); (SCn, "SCn"); (NotOnly, "NotOnly"); (OnlyW, "OnlyW"); (PossGer, "PossGer"); (OfGp, "OfGp"); (AtG, "AtG"); (TPpp, "TPpp"); (TPsc, "TPsc"); (IngNpl, "IngNpl"); (VPing, "VPing"); (IngCO, "IngCO"); (MidO, "MidO"); (VocQ, "VocQ"); (DPrw, "DPrw"); (Prw, "Prw"); (WHpp, "WHpp"); (WHc, "WHc");
   (IdmOf, "IdmOf"); (IdmMake, "IdmMake");
   (NegPf, "NegPf");
@@ -1320,9 +1322,15 @@ let quantify_in_under_two = fun q clause ->
   | CF (CF ((E | PE) as qa, TF), TF), Lambda (ca, f) when qa = ca ->
       let probe = if ca = PE then PV "xxqz" else V "qz" in
       (match read_type (f probe) with
-       | CF ((E | PE | CF (E, CF (S, CF (S, TF))) | CF (PE, CF (PS, CF (S, TF)))) as xa, CF (S, TF)) ->
+       | CF ((E | PE | CF (E, CF (S, CF (S, TF))) | CF (PE, CF (PS, CF (S, TF)))
+            (* D511: the infinitive with a missing object, over its subject and its object *)
+            | CF (E, CF (E, CF (S, CF (S, TF)))) | CF (PE, CF (E, CF (PS, CF (S, TF))))) as xa, CF (S, TF)) ->
            Lambda (xa, function x -> Lambda (S, function s ->
              naiveapply q (Lambda (ca, function y -> naiveapply (naiveapply (f y) x) s))))
+       (* D511: the quantified recipient of `gave a boy some water to drink', above the theme and that infinitive *)
+       | CF ((E | PE) as ta, CF ((CF (E, CF (E, CF (S, CF (S, TF)))) | CF (PE, CF (E, CF (PS, CF (S, TF))))) as pa, CF (S, TF))) ->
+           Lambda (ta, function t -> Lambda (pa, function p -> Lambda (S, function s ->
+             naiveapply q (Lambda (ca, function y -> naiveapply (naiveapply (naiveapply (f y) t) p) s)))))
        | _ -> Uncomposed)
   | _ -> Uncomposed
 

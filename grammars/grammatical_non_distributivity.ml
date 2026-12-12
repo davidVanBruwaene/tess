@@ -220,9 +220,14 @@ let transvp = makelexcat
 transitive_words;;
 
 (* D262: the particle before the object (`took up his son'); the particle is a predicate of the event, as in part_adjoin *)
+(* D509: `hard' is no particle before an object, or `ate hard bread' would describe the eating *)
+let hard_prt prt = naiveapply prt (V "s_prt") = T ("hard", [V "s_prt"])
+(* D509: nor the adverb of a verb that takes an adjective of its object, or of one with a clause, or `said he found it hard to relax' would have a hard finding or saying *)
+let hard_misfit prt q = hard_prt prt
+  && (let s = V "s_prt" in any_node (function T (("find" | "feel" | "make" | "think" | "see" | "keep" | "have" | "get"), [e]) | T (("Con" | "Dox"), [e; _]) -> e = s | _ -> false) (naiveapply q s))
 let transvp_prt = makelexcat
 [(PartP,Right);(DP,Right);(KObj,Pos);(VB,Cat)]
-(function z -> Lambda (CF (S,TF), function prt -> Lambda (E, function x ->
+(function z -> Lambda (CF (S,TF), function prt -> if hard_prt prt then Uncomposed else Lambda (E, function x ->
    Lambda (S, function s -> Conj (Conj (T (z,[s]), T ("patient",[s;x])), naiveapply prt s)))))
 transitive_words;;
 
@@ -1329,7 +1334,7 @@ let deprive_refl = List.concat_map (fun (tx, ty) -> makelexcat [(RFL,Right);(KOb
 (* D330: transvp_prt's plural-object twin, marked as transvp_hnps_pl_trn is *)
 let transvp_prt_pl_trn = makelexcat
 [(PartP,Right);(DP,Right);(KObj,Pos);(VB,Cat);(TRN,SMinus)]
-(function z -> Lambda (CF (S,TF), function prt -> Lambda (PE, function yy ->
+(function z -> Lambda (CF (S,TF), function prt -> if hard_prt prt then Uncomposed else Lambda (PE, function yy ->
    Lambda (S, function s -> Conj (Conj (T (z,[s]), T ("patient",[s; yy])), naiveapply prt s)))))
 transitive_words;;
 
@@ -1676,7 +1681,9 @@ let adv_particle = makelexcat
  ("off","off",["off"]);("back","back",["back"]);("forward","forward",["forward"]);("aside","aside",["aside"]);
  ("home","home",["home"]);("along","along",["along"]);
  ("about","about",["about"]);("round","round",["round"]);("around","around",["around"]);
- ("within","within",["within"]); ("forth","forth",["forth"])];;
+ ("within","within",["within"]); ("forth","forth",["forth"]);
+ (* D509: `bit me hard', after the verb only, with the predicate `hard pressed' has *)
+ ("hard","hard",["hard"])];;
 
 (* VB only, not PP: a PP also adjoins to nouns, so adverbs as PPs would build `the boys quickly' *)
 let adv_adjoin = makelexcat
@@ -1729,7 +1736,7 @@ let cop_pp =
 let part_adjoin = makelexcat
 [(PartP,Right);(VB,Right);(VB,Cat)]
 (function z -> Lambda (CF (S,TF), function adv ->
-   Lambda (CF (S,TF), function q ->
+   Lambda (CF (S,TF), function q -> if hard_misfit adv q then Uncomposed else
      Lambda (S, function e -> Conj (naiveapply q e, naiveapply adv e)))))
 [("\\emp","",["(part-adjoin)"])];;
 
@@ -2125,13 +2132,15 @@ let without_npi = List.concat_map (fun sort -> makelexcat [(DP,Right);(K,Pos);(N
   [("without","",["without"])]) [E; PE]
 
 (* Predicate-nominal copula: lam p lam ss lam s. forall se (se <= ss -> forall x (Holder(se,x) -> p(x))) *)
-let be_nominal = makelexcat
+let be_nominal_at bare = makelexcat
 [(N,Right);(StatP,Cat)]
-(function _ -> Lambda (CF (E,TF), function p ->
+(* D510: bare `dear N' is a vocative, never a predicate *)
+(function _ -> Lambda (CF (E,TF), function p -> if bare && any_node (fun l -> l = T ("Dear", [V "x_bn"])) (naiveapply p (V "x_bn")) then Uncomposed else
    Lambda (PS, function ss -> Lambda (S, function s -> held_anchor ss s @@
      Un (V "se", Impl (AtPlurPart (V "se", ss),
        Un (V "x", Impl (T ("Holder", [V "se"; V "x"]), naiveapply p (V "x")))))))))
 [("be","",["am";"are";"is";"were";"was";"been"]);];;
+let be_nominal = be_nominal_at true;;
 
 (* the equative, `is the mother of invention': be_nominal's stative analysis with identity to a referential DP; the copula checks its case *)
 let be_eq =
@@ -2160,10 +2169,10 @@ let appos_a = makelexcat
 (* the same copula over `a' + N and over a plural noun, `were neighbors' *)
 let be_nominal_a =
   List.map (fun (e : Lxcn.t) -> let (w, fs) = e.Lxcn.syntactic_cat in
-    { e with Lxcn.syntactic_cat = (w, List.map (fun f -> if f = (N,Right) then (NPred,Right) else f) fs) }) be_nominal
+    { e with Lxcn.syntactic_cat = (w, List.map (fun f -> if f = (N,Right) then (NPred,Right) else f) fs) }) (be_nominal_at false)
 let be_nominal_pl =
   List.map (fun (e : Lxcn.t) -> let (w, fs) = e.Lxcn.syntactic_cat in
-    { e with Lxcn.syntactic_cat = (w, List.map (fun f -> if f = (N,Right) then (Npl,Right) else f) fs) }) be_nominal
+    { e with Lxcn.syntactic_cat = (w, List.map (fun f -> if f = (N,Right) then (Npl,Right) else f) fs) }) (be_nominal_at false)
 
 (* Number-marked nouns for the surface path: singular forms project N, plural Npl; irregular plurals are listed, and `food' is mass *)
 let n_sg = makelexcat
@@ -4243,6 +4252,10 @@ let voc_o = makelexcat
 (function z -> Lambda (CF (E,TF), function p -> let x = gensingular 1 in Iota (x, apply p (V x))))
 [("o","",["o"])];;
 
+(* D510: `dear' + noun is a vocative phrase too *)
+let dear_desc p = let x = gensingular 1 in Iota (x, Conj (apply p (V x), T ("Dear", [V x])))
+let voc_dear = makelexcat [(N,Right);(VocDP,Cat)] (function _ -> Lambda (CF (E,TF), dear_desc)) [("dear","",["dear"])]
+
 (* D283: a vocative before a root declarative (VocS, never embedded) or a question, D108's identity with the addressee; clause-final ones would double every `V my N' with an optional object *)
 let voc_id d = Identity (V "xaddressee", d)
 let vocative_st =
@@ -4250,12 +4263,21 @@ let vocative_st =
     makelexcat [(ST,Right);(VocDP,Right);(VocS,Cat)]
       (function _ -> Lambda (t, function psi -> Lambda (E, function d -> Conj (existential_closure_top psi, voc_id d))))
       [("\\emp","",["(vocative-st)"])]) cond_shapes
+(* D510: after its clause `dear N' is no object, as `my N' may be; lib/recognize.ml's dear_voc_embedded keeps the clause at the root *)
+let voc_dear_final =
+  List.concat_map (fun t -> makelexcat [(N,Right);(ST,Right);(ST,Cat)]
+    (function _ -> Lambda (CF (E,TF), function p -> Lambda (t, function psi -> Conj (existential_closure_top psi, voc_id (dear_desc p)))))
+    [("dear","",["dear"])]) cond_shapes
 let q_ty = CF (W, CF (W, TF))
 let vocative_q =
   makelexcat [(QC,Right);(VocDP,Right);(QC,Cat)]
     (function _ -> Lambda (q_ty, function q -> Lambda (E, function d ->
        Lambda (W, function w -> Lambda (W, function w' -> Conj (naiveapply (naiveapply q w) w', voc_id d))))))
     [("\\emp","",["(vocative-q)"])]
+  @ makelexcat [(N,Right);(QC,Right);(QC,Cat)]
+    (function _ -> Lambda (CF (E,TF), function p -> Lambda (q_ty, function q ->
+       Lambda (W, function w -> Lambda (W, function w' -> Conj (naiveapply (naiveapply q w) w', voc_id (dear_desc p)))))))
+    [("dear","",["dear"])]
 
 (* D384: plural `my' + noun as a vocative (poss_pl's description), before a root clause it is the plural addressee, as plural `you' *)
 let voc_my_pl = makelexcat [(Npl,Right);(VocDP,Cat)]
@@ -5719,10 +5741,17 @@ let full_of_ex = List.concat_map (fun ty ->
   @ List.concat_map (fun (c, te) -> makelexcat [(OfF,Right);(c,Cat)]
       (function z -> Lambda (qty, function q -> Lambda (te, function x -> naiveapply q (Lambda (ty, function y -> T (z,[x;y]))))))
       [("full","FullOf",["full"])]) [(P, E); (PA, S)]) [E; PE]
-(* D496: adnominal `of' over an existential bare plural, its quantifier taken whole, since quantify_in_under_property types an adnominal complement to E *)
-let of_dpsl_pl = makelexcat [(DPsl,Right);(K,Pos);(P,Cat)]
+(* D505: the of-phrase of `deprive x of y' over an existential bare y, its quantifier taken whole *)
+let deprive_ex = List.concat_map (fun ty ->
+  makelexcat [(DPsl,Right);(KObj,Pos);(OfDep,Cat);(OCT,Minus)] (function _ -> Lambda (CF (CF (ty,TF),TF), function q -> q)) [("of","",["of"])]) [E; PE]
+(* D496, D505: an adnominal preposition over an existential bare plural, its quantifier taken whole, since quantify_in_under_property types an adnominal complement to E *)
+let prep_n_dpsl_pl = makelexcat [(DPsl,Right);(K,Pos);(P,Cat)]
   (function z -> Lambda (CF (CF (PE,TF),TF), function q -> Lambda (E, function x -> naiveapply q (Lambda (PE, function y -> T (z,[x;y]))))))
-  [("of","poss",["of"])]
+  (List.filter (fun (r, _, _) -> r <> "Like") prep_rows @ [("of","poss",["of"])])
+(* D505: the existential bare object of a verb with a clause or infinitive after it (`besought death to come', `let boys run'); KObj2 as D309 *)
+let oc_dpsl = swap_feat (KObj,Pos) (KObj2,Pos) (to_dpsl (List.filter (fun (e : Lxcn.t) -> match snd e.Lxcn.syntactic_cat with
+    | (DP,Right) :: (KObj,Pos) :: ((ToCO | ToCOn | BareCO | InfC | InqC),Right) :: _ -> true | _ -> false)
+  (oc_directive @ oc_permission @ oc_cause @ oc_deploy @ oc_theme @ oc_compel @ bare_roots @ inform_root @ ask_q_dp)))
 
 (* D73: complement twins taking DPsl, so a bare mass object or PP complement has its existential reading *)
 let object_dpsl = to_dpsl (transvp @ prep_v @ prep_pred @ prep_n)
@@ -5734,7 +5763,7 @@ let object_dpsl_pl_obj = swap_feat (KObj,Pos) (KObj2,Pos) (to_dpsl transvp_pl_tr
 (* D312: the heavy-NP-shift twin's existential bare-plural object; to_dpsl skips the PP selector, which is not a DP *)
 let object_dpsl_hnps = to_dpsl transvp_hnps_pl_trn
 (* D330: the particle-before-object twin's existential bare-plural object *)
-let object_dpsl_prt = to_dpsl transvp_prt_pl_trn
+let object_dpsl_prt = to_dpsl (transvp_prt_pl_trn @ transvp_prt)
 
 (* D74: adnominal -ing participle (`a fox seeing him'), its agent bound to the noun; the event gets no Tau, as a reduced relative's time is not modelled *)
 let ing_n =
@@ -5753,7 +5782,7 @@ let ing_n =
         (if List.mem (DP,Right) feats || List.mem (DPsl,Right) feats then
            (match e.Lxcn.expression with Lambda (t, g) -> Lambda (t, function y -> close (g y)) | x -> x)
          else close e.Lxcn.expression) })
-    (iv1 @ transvp @ transvp_pl_trn @ object_dpsl_pl_obj)
+    (iv1 @ transvp @ transvp_pl_trn @ object_dpsl_pl_obj @ to_dpsl transvp)
 
 (* D374: ing_n over the particle-before-object entries (`yielding up her breath'): Agent under the particle's and the object's lambdas *)
 let ing_n_prt =
@@ -5870,7 +5899,8 @@ let ing_negated pt = match (try naiveapply (naiveapply pt (V "x_ngchk")) (V "s_n
 
 (* a particle or verbal PP on the participle's own event, `turning about', `sending for a leech' *)
 let ing_mod_at cat = makelexcat [(cat,Right);(IngN,Right);(IngN,Cat)]
-  (function _ -> Lambda (CF (S,TF), function m -> Lambda (CF (E, CF (S,TF)), function p -> if ing_negated p then Uncomposed else
+  (function _ -> Lambda (CF (S,TF), function m -> Lambda (CF (E, CF (S,TF)), function p ->
+     if ing_negated p || hard_misfit m (naiveapply p (V "x_hard")) then Uncomposed else
      Lambda (E, function x -> Lambda (S, function s -> Conj (naiveapply (naiveapply p x) s, naiveapply m s))))))
   [("\\emp","",["(ing-mod)"])]
 (* an adverb before the participle, `slightly hissing': adv_adjoin_pre's order on the participle's own event *)
@@ -5948,16 +5978,16 @@ let own_patient s lf = try any_node (function T ("patient", a :: _) -> (try a = 
 (* D445: and a differential comparative, whose DStnd is the differences' standard, not the positive's *)
 let refused_dep v lf = mentions ("(" ^ v ^ ",") lf || (mentions "Meas(" lf && not (mentions "DStnd(" lf))
   || mentions ("Early(" ^ v ^ ")") lf || mentions ("Late(" ^ v ^ ")") lf || mentions "DDiff(" lf
+let overlap s st = let i = V "i_dep" and i1 = V "i_dep1" and i2 = V "i_dep2" in
+  Ex (i, Ex (i1, Ex (i2, Conj (Conj (T ("Tau", [s; i1]), T ("Tau", [st; i2])), Conj (T ("SubInt", [i; i1]), T ("SubInt", [i; i2]))))))
 let depictive_at needs_patient holder = makelexcat [(APred,Right);(VB,Right);(VB,Cat)]
   (function _ -> Lambda (CF (S,TF), function a -> Lambda (CF (S,TF), function q ->
-     Lambda (S, function s -> let st = V "s_dep" and i = V "i_dep" and i1 = V "i_dep1" and i2 = V "i_dep2" in
+     Lambda (S, function s -> let st = V "s_dep" in
        (* the object's depictive needs a VP with an object; an intransitive's has no patient to hold the state *)
        if needs_patient && not (own_patient s (naiveapply q s)) then Uncomposed else
        (* adjectives only: a raised PP relates the state to a second argument, and the VP already takes the PP itself *)
        if refused_dep "s_dep" (try readableLF (naiveapply a st) with _ -> "(s_dep,") then Uncomposed else
-       Conj (naiveapply q s, Ex (st, Conj (Conj (naiveapply a st, T ("Holder", [st; holder s])),
-         Ex (i, Ex (i1, Ex (i2, Conj (Conj (T ("Tau", [s; i1]), T ("Tau", [st; i2])),
-           Conj (T ("SubInt", [i; i1]), T ("SubInt", [i; i2])))))))))))))
+       Conj (naiveapply q s, Ex (st, Conj (Conj (naiveapply a st, T ("Holder", [st; holder s])), overlap s st)))))))
   [("\\emp","",["(depictive)"])]
 let depictive = depictive_at false agent_of @ depictive_at true patient_of
 (* D314: a postnominal AP with a PP on its state (`a kite sick unto death'): being_pred, ing_mod and ing_adjoin without `being'; only ApNh, which a PP makes, reaches the noun *)
@@ -6290,6 +6320,14 @@ let not_ing = makelexcat [(IngN,Right);(IngN,Cat)]
 (* D495: `see y V-ing', D276's `see y V' with the participle for the bare infinitive: the perceived event is y's and actual *)
 let ing_oc = makelexcat [(IngN,Right);(IngCO,Cat);(OCT,Minus)]
   (function _ -> Lambda (CF (E, CF (S,TF)), function pt -> if ing_negated pt then Uncomposed else pt)) [("\\emp","",["(ing-oc)"])]
+(* D165, White & Rawlins 2018 (29): the result's runtime begins where the setting's ends, in each world the setting lies in; vacuous for an untensed setting *)
+let result_located s r =
+  let i = V "i_res" and j = V "i_res2" and w = V "w_res" in
+  Conj (Un (i, Impl (T ("Tau", [s; i]), Ex (j, Conj (T ("Tau", [r; j]), T ("Meets", [i; j]))))),
+        Un (w, Impl (T ("Wld", [s; w]), T ("Wld", [r; w]))))
+(* D508: a past participle's event e has y as its patient and no bound agent, which only `being' adds *)
+let past_passive y e lf = any_node (fun l -> l = T ("patient", [e; y])) lf
+  && not (any_node (function Ex (a, T ("Agent", [e'; a'])) -> e' = e && a' = a | T ("Agent", [e'; y']) -> e' = e && y' = y | _ -> false) lf)
 let see_ing =
   let words = [("see","see",["see";"sees";"saw";"seen";"seeing"]); ("hear","hear",["hear";"hears";"heard";"hearing"]);
     ("watch","watch",["watch";"watches";"watched";"watching"]); ("feel","feel",["feel";"feels";"felt";"feeling"]);
@@ -6298,7 +6336,15 @@ let see_ing =
   let body pl z y pt s =
     if pt_refuses pt y then Uncomposed else
     let c = if pl then V "x_pcv" else y and e2 = V (genevent 1) in
-    let perceived = Ex (e2, Conj (naiveapply (naiveapply pt c) e2, Conj (T ("Percept",[s;e2]), in_world e2))) in
+    let part = naiveapply (naiveapply pt c) e2 in
+    (* D508: `found y V-ed', the depictive's shape: y is found while in the state a V-ing of y left *)
+    if z = "find" && past_passive c e2 part then
+      let r = V (genevent 1) in
+      let left = Ex (e2, Conj (Conj (part, in_world e2), Conj (T ("Res", [e2; r]), result_located e2 r))) in
+      let held = Ex (r, Conj (Conj (left, T ("Holder", [r; c])), overlap s r)) in
+      Conj (Conj (T (z,[s]), T ("patient",[s;y])), if pl then spread (fun l -> l = c) (fun () -> y) held else held)
+    else
+    let perceived = Ex (e2, Conj (part, Conj (T ("Percept",[s;e2]), in_world e2))) in
     Conj (T (z,[s]), if pl then spread (fun l -> l = c) (fun () -> y) perceived else perceived) in
   List.concat_map (fun pl -> let ty = if pl then PE else E in
     (* the participle merges first, so a quantified object composes as a simple verb's does *)
@@ -6404,11 +6450,22 @@ let at_ger_n = makelexcat [(AtG,Right);(Nmass,Cat)]
      Conj (T (z, [x]), Ex (y, Ex (w, Ex (s, Conj (Conj (naiveapply (naiveapply pt y) s, T ("Wld", [s; w])), T ("At", [x; s])))))))))
   (List.map (fun n -> (n, n, [n])) ["grief"; "sorrow"; "joy"; "delight"; "surprise"])
 
+(* D511: an infinitive whose verb, a predicate of s_obchk, leaves out an object that is understood (`to drink') *)
+let understood_object p = let b = (try naiveapply (naiveapply (naiveapply p (V "x_obchk")) (V "se_obchk")) (V "s_obchk") with _ -> Uncomposed) in
+  any_node (function T (("drink" | "eat" | "enjoy"), [V "s_obchk"]) -> true | _ -> false) b
+  && not (any_node (function T ("patient", [V "s_obchk"; _]) -> true | _ -> false) b)
+(* D511: a verb phrase whose verb would supply the infinitive's missing object *)
+let gap_verb_phrase q = let b = (try naiveapply q (V "s_gvchk") with _ -> Uncomposed) in
+  let has l = any_node (function T (n, V "s_gvchk" :: _) -> List.mem n l | _ -> false) b in
+  has ["patient"] && (has ["have"; "find"]
+    (* a giver never drinks what is given; `brought the boy to drink' keeps its subject purpose unless it has a goal *)
+    || has ["give"] || (has ["bring"; "send"] && any_node (function T ("To", _) -> true | _ -> false) b))
 (* a purpose infinitive, `came to break into a house': the controlled property holds in the event's goal worlds (Pur) *)
 let purp_adjoin_at sel =
   (* D232: Defer holds the infinitive's abstracted presupposition past the VB, so the subject, the controller, saturates it *)
   List.concat_map (fun ev -> makelexcat ~herit:Defer [(sel,Right);(VB,Right);(VB,Cat)]
-    (function _ -> Lambda (CF (E, CF (ev, CF (S,TF))), function inf -> Lambda (CF (S,TF), function q ->
+    (function _ -> Lambda (CF (E, CF (ev, CF (S,TF))), function inf -> let understood = sel = ToC && understood_object inf in
+     Lambda (CF (S,TF), function q -> if understood && gap_verb_phrase q then Uncomposed else
        Lambda (S, function s ->
          let w = V "w" and e1 = (if ev = PS then PV "ss_pur" else V "s_pur1") and e2 = V "s_pur2" in
          Conj (naiveapply q s, Un (w, Impl (T ("Pur", [s; w]),
@@ -6507,11 +6564,12 @@ let pp_adjoin_pass = makelexcat [(PP,Right);(VBpass,Right);(VBpass,Cat)]
 
 (* D262: a particle on the passive participle (`was shut up'), as pp_adjoin_pass *)
 let part_adjoin_pass = makelexcat [(PartP,Right);(VBpass,Right);(VBpass,Cat)]
-  (function _ -> Lambda (CF (S,TF), function pt -> Lambda (CF (S,TF), function q ->
+  (function _ -> Lambda (CF (S,TF), function pt -> Lambda (CF (S,TF), function q -> if hard_misfit pt q then Uncomposed else
      Lambda (S, function e -> Conj (naiveapply q e, naiveapply pt e)))))
   [("\\emp","",["(part-adjoin-pass)"])]
   @ List.concat_map (fun ty -> makelexcat [(PartP,Right);(VBpass,Right);(VBpass,Cat)]
   (function _ -> Lambda (CF (S,TF), function pt -> Lambda (CF (ty, CF (S,TF)), function q ->
+     if hard_misfit pt (naiveapply q (V "x_hard")) then Uncomposed else
      Lambda (ty, function y -> Lambda (S, function e -> Conj (naiveapply (naiveapply q y) e, naiveapply pt e))))))
   [("\\emp","",["(part-adjoin-pass-open)"])]) [E; PE]
 
@@ -6797,7 +6855,9 @@ let ditrans_at theme pairs = List.concat_map (fun (tr, tx) -> makelexcat
  ("repay","repay",["repay";"repays";"repaid";"repaying"])]) pairs
 let ditrans = ditrans_at DP [(E,E); (E,PE); (PE,E); (PE,PE)]
 (* D312: the existential bare-plural theme; its case (KObj2,Pos) already lands only in the complement *)
-let ditrans_ex = ditrans_at DPsl [(E,PE); (PE,PE)];;
+let ditrans_ex = ditrans_at DPsl [(E,PE); (PE,PE)]
+  (* D505: the existential bare-plural recipient *)
+  @ to_dpsl (ditrans_at DP [(PE,E); (PE,PE)] @ ditrans_at DPsl [(PE,PE)]);;
 
 (* Binding heads: voice_hm/vstar_hm/vstar_w_hm plus (RFLX,SPos) and an identity conjunct; subject orientation follows from Voice seeing only the external argument *)
 let voice_refl = makelexcat
@@ -7398,12 +7458,6 @@ let int_adjoin = makelexcat [(AdvPi,Right);(VB,Right);(VB,Cat)]
      Lambda (S, function e -> Conj (naiveapply q e, naiveapply (naiveapply adv q) e)))))
   [("\\emp","",["(int-adjoin)"])]
 
-(* D165, White & Rawlins 2018 (29): the result's runtime begins where the setting's ends, in each world the setting lies in; vacuous for an untensed setting *)
-let result_located s r =
-  let i = V "i_res" and j = V "i_res2" and w = V "w_res" in
-  Conj (Un (i, Impl (T ("Tau", [s; i]), Ex (j, Conj (T ("Tau", [r; j]), T ("Meets", [i; j]))))),
-        Un (w, Impl (T ("Wld", [s; w]), T ("Wld", [r; w]))))
-
 (* D165, White & Rawlins (15a): over an interval meeting the setting, r's holder held no [kind] state with r's [rel] worlds, in the setting's world *)
 let no_prior_state kind rel s r =
   let i = V "i_pre" and k = V "i_pre2" and j = V "i_pre3" and w = V "w_pre" and w2 = V "w_pre2"
@@ -7675,7 +7729,8 @@ let fail_ing = ing_of_att (List.filter (fun (e : Lxcn.t) -> List.mem (ATT,SMinus
 (* D401: a verb with a P only it selects, prep_at's PP in a category of its own, raised as pp_raise raises it; the relation is uninterpreted *)
 let pverb_at (prep, rel, pc, pr) words =
   List.concat_map (fun ty ->
-    makelexcat [(DP,Right);(K,Pos);(pc,Cat)] (function _ -> Lambda (ty, function y -> Lambda (S, function e -> T (rel,[e;y])))) [(prep,"",[prep])]) [E; PE]
+    let p = makelexcat [(DP,Right);(K,Pos);(pc,Cat)] (function _ -> Lambda (ty, function y -> Lambda (S, function e -> T (rel,[e;y])))) [(prep,"",[prep])] in
+    p @ to_dpsl p) [E; PE]
   @ makelexcat [(pr,Right);(VB,Cat)]
       (function z -> Lambda (CF (S,TF), function pp -> Lambda (S, function s -> Conj (T (z,[s]), naiveapply pp s)))) words
   @ makelexcat [(pc,CRight);(pr,Cat)] (function _ -> Vcs ()) [("\\emp","",["(" ^ prep ^ "-raise)"])]
@@ -8714,17 +8769,33 @@ let gen_inst ~stative p x s =
   let body = subst_var (V "xhe") x (naiveapply (naiveapply (naiveapply p x) ss) e) in
   Ex (ss, Ex (e, Conj (body, Conj (T ("Wld", [e; world_actual]),
     Ex (i, Ex (j, Conj (T ("Tau", [e; i]), Conj (T ("Tau", [s; j]), if stative then T ("SubInt", [j; i]) else T ("Within", [i; j])))))))))
-let tns_gen =
+(* D506: `not' goes inside the generality and over the indefinite: on each occasion with an N in it, no N in it does the clause *)
+(* D507: `will' ranges over the occasions after now, so each case's event is after now *)
+let tpg_at ?(neg = false) ?(future = false) feats stative words =
   let t = CF (E, CF (S, CF (S,TF))) and tt = V (geninterval 1) in
-  List.concat_map (fun (sel, agr, stative) ->
-    makelexcat ([(sel,Right)] @ agr @ [(TPg,Cat)])
-      (function _ -> Lambda (t, function p -> Lambda (gq_e, function q -> Lambda (PS, function h ->
-         (* the chart key applies a dummy quantifier, under which two clauses differing only in scope would merge: show it the scope *)
-         let gen = (match naiveapply q (Lambda (E, function _ -> Top)) with Vcs () -> gen_inst ~stative p (V "x") h | _ -> gen_occ_u h q (gen_inst ~stative p)) in
-         Conj (gen, Conj (deictic_pres true tt h, in_world h))))))
-      [("\\emp","",["(tns-gen)"])])
+  makelexcat (feats @ [(TPg,Cat)])
+    (function _ -> Lambda (t, function p -> Lambda (gq_e, function q -> Lambda (PS, function h ->
+       let n e = if neg then Neg e else e in
+       (* the chart key applies a dummy quantifier, under which two clauses differing only in scope would merge: show it the scope *)
+       let gen = (match naiveapply q (Lambda (E, function _ -> Top)) with
+         | Vcs () -> n (gen_inst ~stative p (V "x") h)
+         | _ ->
+           let s = V "s_occ" and j = V "i_fut" in
+           let rs = Conj (T ("Occ", [h; s]), in_occ q s) in
+           let rs = if future then Conj (rs, Ex (j, Conj (T ("Tau", [s; j]), T ("Prec", [Now; j])))) else rs in
+           Conj (Un (s, Impl (rs, n (case_scope q (gen_inst ~stative p) s))), Ex (s, rs))) in
+       Conj (gen, Conj (deictic_pres true tt h, in_world h))))))
+    words
+let tns_gen = List.concat_map (fun (sel, agr, stative) -> tpg_at ([(sel,Right)] @ agr) stative [("\\emp","",["(tns-gen)"])])
     [(LvP, [(SG3,SPos)], false); (PassP, [], false); (SLvP, [], true); (SLvPv, [(SG3,SPos)], true)]
-let cl_entries = a_gen @ agrs_gen @ tns_gen
+let tns_gen_neg =
+  let at sel stative w = tpg_at ~neg:true [(sel,Right);(INF,SPos)] stative [(List.hd w,"",w)] in
+  at LvP false ["doesn't";"does-not"] @ at NegD false ["does"] @ at SLvPv true ["doesn't";"does-not"] @ at NegDv true ["does"]
+  @ makelexcat [(SLvP,CRight);(TAuxg,Cat)] (function _ -> Lambda (CF (E, CF (S, CF (S,TF))), function p -> p)) [("\\emp","",["(tns-gen-aux)"])]
+  @ tpg_at ~neg:true [(TAuxg,CRight)] true [("not","",["not"])]
+let tns_gen_fut = List.concat_map (fun (sel, stative) -> tpg_at ~future:true [(sel,Right);(INF,SPos)] stative [("will","",["will"])])
+    [(LvP, false); (SLvP, true); (SLvPv, true)]
+let cl_entries = a_gen @ agrs_gen @ tns_gen @ tns_gen_neg @ tns_gen_fut
 
 (* D477: `seeing S' and the belief verbs' `thinking S', the that-clause participle with no `that'; not the communicative verbs, whose bare clause after a participle stays out *)
 let ing_cp_bare =
@@ -8942,7 +9013,62 @@ let pron_n = List.concat_map (fun (k, v, w) ->
       [(Npl,Right);(DP,Cat);(k,Minus)] (function _ -> Lambda (CF (E,TF), function _ -> PV v)) [(w,"",[w])])
   [(KNom, "xxspeakers", "we"); (K, "xxspeakers", "us"); (K, "xxaddressees", "you")]
 let cg_d488 = pron_n
-let cg_entries = beauty_n @ npl_recip @ appos_npl_rec @ cg_d486 @ cg_d488
+
+(* D511: `give them some water to drink', `he had nothing to eat': an infinitive over its subject x and its missing object y, the verb supplying both *)
+let gap_op = makelexcat [(DP,Cat);(KObj,Minus);(WHg,Minus)] (function _ -> V "xgap") [("\\emp","",["(gap-op)"])]
+let to_gap = List.concat_map (fun (pro, other, sort, ev) ->
+    makelexcat ~herit:(pro_presup pro sort) [(LvP,Right);(WHg,Pos);(INF,SPos);(PRO,SPos);(ToCG,Cat);(OCT,Minus)]
+      (function _ -> Lambda (CF (ev, CF (S,TF)), function p -> Lambda (sort, function x -> Lambda (E, function y ->
+         ctrl_subst pro other x (under_lambdas (subst_var (V "xgap") y) p)))))
+      [("to","",["to"])])
+  [(V "xpro", PV "xxpro", E, S); (PV "xxpro", V "xpro", PE, PS)]
+let gap_property pl = CF ((if pl then PE else E), CF (E, CF ((if pl then PS else S), CF (S,TF))))
+(* each member of a plural theme is the object of its own event, as in a relative on a plural noun *)
+let gap_event pl p x y rel =
+  let ee = (if pl then PV "ss_gap1" else V "s_gap1") and e = V "s_gap2" in
+  let at y = Ex (ee, Ex (e, Conj (naiveapply (naiveapply (naiveapply (naiveapply p x) y) ee) e, rel e))) in
+  if (try read_type y = PE with _ -> false) then Un (V "x_gap", Impl (AtPlurPart (V "x_gap", y), at (V "x_gap"))) else at y
+let gap_pi y api = if not (pro_mentions (V "xgap") api) then api else
+  match (try read_type y with _ -> TF) with E -> under_lambdas (subst_var (V "xgap") y) api | _ -> Uncomposed
+let gap_give_words = give_word :: List.filter (fun (w, _, _) -> w <> "hire") oc_theme_words
+let gap_give_pi pl r y = match oc_controller_presup pl with
+  | Stage f -> (match f r with Filter g -> Filter (fun a api -> gap_pi y (g a api)) | h -> h) | h -> h
+let gap_give_sem pl ty z = Lambda ((if pl then PE else E), function r -> Lambda (ty, function y -> Lambda (gap_property pl, function p -> Lambda (S, function s ->
+  let w = V "w" in
+  Conj (Conj (Conj (T (z,[s]), T ("patient",[s;y])), T ("To",[s;r])),
+    Un (w, Impl (T ("Pur",[s;w]), gap_event pl p r y (fun e -> T ("Wld",[e;w])))))))))
+let gap_give = List.concat_map (fun (pl, ty) ->
+    let es = makelexcat ~herit:(Stage (fun r -> Stage (fun y -> gap_give_pi pl r y)))
+      [(DP,Right);(KObj,Pos);(DP,Right);(KObj2,Pos);(ToCG,Right);(OCT,Pos);(VB,Cat)] (gap_give_sem pl ty) gap_give_words in
+    (* the theme, the second DP, as an existential bare noun *)
+    es @ List.map (fun (e : Lxcn.t) -> let (w, fs) = e.Lxcn.syntactic_cat in
+      { e with Lxcn.syntactic_cat = (w, List.mapi (fun i f -> if i = 2 then (DPsl,Right) else f) fs) }) es)
+  [(false, E); (false, PE); (true, E); (true, PE)]
+(* `gave some water to them to drink', oc_theme's order with the goal inside the middle phrase as the drinker *)
+let gap_give_to = List.concat_map (fun (pl, ty) ->
+    let es = makelexcat ~herit:(Stage (fun r -> Stage (fun y -> gap_give_pi pl r y)))
+      [(MidG,Right);(DP,Right);(KObj,Pos);(OCT,Pos);(ToCG,Right);(OCT,Pos);(VB,Cat)] (gap_give_sem pl ty) gap_give_words in
+    es @ to_dpsl es)
+  [(false, E); (false, PE); (true, E); (true, PE)]
+  @ List.concat_map (fun ty -> makelexcat [(DP,Right);(KObj,Pos);(MidG,Cat);(OCT,Minus)] (function _ -> Lambda (ty, function y -> y)) [("to","",["to"])]) [E; PE; CF (CF (E,TF),TF)]
+  (* `to a lion': the quantified goal taken whole, as mid_o's is *)
+  @ List.concat_map (fun ty ->
+    let es = makelexcat [(MidG,Right);(DP,Right);(KObj,Pos);(OCT,Pos);(ToCG,Right);(OCT,Pos);(VB,Cat)]
+      (function z -> Lambda (CF (CF (E,TF),TF), function q -> Lambda (ty, function y -> Lambda (gap_property false, function p -> Lambda (S, function s ->
+         naiveapply q (Lambda (E, function r -> naiveapply (naiveapply (naiveapply (naiveapply (gap_give_sem false ty z) r) y) p) s))))))) gap_give_words in
+    es @ to_dpsl es) [E; PE]
+(* the subject is the one who may eat: ready_to's world, To the having *)
+let gap_have = List.concat_map (fun ty ->
+    let es = makelexcat ~herit:(Stage (fun y -> Filter (fun _ api -> gap_pi y api)))
+      [(DP,Right);(KObj,Pos);(ToCG,Right);(OCT,Pos);(VB,Cat)]
+      (function z -> Lambda (ty, function y -> Lambda (gap_property false, function p -> Lambda (S, function s ->
+         let w = V "w_gap" in
+         Conj (Conj (T (z,[s]), T ("patient",[s;y])),
+           Ex (w, gap_event false p (agent_of s) y (fun e -> Conj (T ("Wld",[e;w]), T ("To",[s;e])))))))))
+      (List.filter (fun (z, _, _) -> z = "have" || z = "find") transitive_words) in
+    es @ to_dpsl es) [E; PE]
+let cg_d511 = gap_op @ to_gap @ gap_give @ gap_give_to @ gap_have
+let cg_entries = cg_d511 @ beauty_n @ npl_recip @ appos_npl_rec @ cg_d486 @ cg_d488
 
 let english_lexicon = split_pres3sg (split_infinitive (split_perfect (split_past (split_participles (
   (* The number-blind `n' is dropped from the surface path; matched on morphology and features, never on expression, which holds a closure *)
@@ -8979,7 +9105,7 @@ let english_lexicon = split_pres3sg (split_infinitive (split_perfect (split_past
   @ modal_perf @ not_perf
   (* `modal_nec_neg' selects NegL, not LvP, so it has no stative twin; `not_low''s twin carries SLvP *)
   @ modal_nec_neg @ not_low @ stative_twin_overt not_low
-  @ pro_ctrl @ to_ctrl @ want_at @ voice_hm_att @ pro_imp @ jus @ jus_neg @ voc_my @ vocative @ voc_o @ vocative_st @ vocative_q @ voc_my_pl @ vocative_st_pl @ voc_quote @ say_voc @ say_voc_pl @ interjection @ before_imp @ pray_imp @ to_oc @ to_oc_pl @ bare_oc @ bare_oc_pl @ bare_roots @ begin_to @ and_toc @ become_pred @ oc_directive @ oc_permission @ oc_compel @ oc_deploy @ oc_theme @ mid_o @ see_ing @ ing_oc @ inform_c @ inform_root @ not_to_oc @ not_to @ want_at_neg @ like_inf @ willing_to @ in_order_to @ at_temporal_noun @ at_temporal @ at_temporal_front @ being_pred @ being_nominal @ being_psv @ tmp_noun @ tmp_while @ tmp_mods @ tmp_adverbials @ tmp_front @ adv_there @ there_front @ what_free @ pro_rel @ quant_pronouns @ all_npl @ each_pro @ nothing_imp @ jus_negi @ though_ap @ d401_d404 @ and_usedto @ every_pro_rel @ bk_entries @ bp_entries @ cb_entries @ one_pro @ the_one_two @ man_kind @ bq_d429 @ bt_entries @ bu_entries @ bv_entries @ bw_entries @ bz_entries @ ci_entries @ cc_entries @ ce_entries @ cg_entries @ cl_entries @ by_entries @ cd_entries
+  @ pro_ctrl @ to_ctrl @ want_at @ voice_hm_att @ pro_imp @ jus @ jus_neg @ voc_my @ vocative @ voc_o @ voc_dear @ voc_dear_final @ vocative_st @ vocative_q @ voc_my_pl @ vocative_st_pl @ voc_quote @ say_voc @ say_voc_pl @ interjection @ before_imp @ pray_imp @ to_oc @ to_oc_pl @ bare_oc @ bare_oc_pl @ bare_roots @ begin_to @ and_toc @ become_pred @ oc_directive @ oc_permission @ oc_compel @ oc_deploy @ oc_theme @ mid_o @ see_ing @ ing_oc @ inform_c @ inform_root @ not_to_oc @ not_to @ want_at_neg @ like_inf @ willing_to @ in_order_to @ at_temporal_noun @ at_temporal @ at_temporal_front @ being_pred @ being_nominal @ being_psv @ tmp_noun @ tmp_while @ tmp_mods @ tmp_adverbials @ tmp_front @ adv_there @ there_front @ what_free @ pro_rel @ quant_pronouns @ all_npl @ each_pro @ nothing_imp @ jus_negi @ though_ap @ d401_d404 @ and_usedto @ every_pro_rel @ bk_entries @ bp_entries @ cb_entries @ one_pro @ the_one_two @ man_kind @ bq_d429 @ bt_entries @ bu_entries @ bv_entries @ bw_entries @ bz_entries @ ci_entries @ cc_entries @ ce_entries @ cg_entries @ cl_entries @ by_entries @ cd_entries
   @ that_cp @ attitude_cp @ attitude_cp_pl @ attitude_bare @ attitude_bare_pl @ quote_tag @ inv_tag @ split_tag @ that_cp_closed @ whether_c_closed @ attitude_bare_closed @ attitude_bare_closed_pl @ quote_formula @ quote_formula_tag @ quote_formula_vb @ quote_mention @ agrs_q @ c_q @ c_q_wh @ gap_rem @ and_gap @ do_t @ agrs_qd @ q_top_q @ c_q_closed @ wh_dp @ wh_dp_obj @ wh_adv @ agrs_wh @ c_wh @ c_wh_emb
   @ to_ecm @ stative_twin_overt to_ecm @ for_ecm @ want_ecm @ predict_ecm
   @ pro_ctrl_pl @ to_ctrl_pl @ vstar_hm_att
@@ -8998,7 +9124,7 @@ let english_lexicon = split_pres3sg (split_infinitive (split_perfect (split_past
   @ conditional @ cf_if @ unless_clause @ though_clause @ for_clause @ when_clause @ seq_clause @ and_clause @ or_clause @ or_either @ either_head @ adv_modal @ when_pre @ when_next @ seq_pre @ adv_front @ adv_medial @ pp_front @ pp_front_closed @ adv_front_ev @ and_advp @ ing_front @ ing_front_vp @ that_cp_ing @ pp_tp @ and_tp_atb_pp @ adj_human @ the_adj @ but_front @ temporal_front @ not_long_afterwards @ because_clause @ because_vp @ iv_set @ caus_set @ vstar_set @ vstar_w_set @ pp_adjoin_set
   @ n_mass @ n_mass_pl @ packager @ a_piv @ bare_mass @ bare_mass_gen @ the_ref_mass
   @ voice_hm_trn
-  @ stative_dpsl @ object_dpsl @ object_dpsl_pl @ full_of_ex @ of_dpsl_pl @ object_dpsl_pl_obj @ object_dpsl_hnps @ object_dpsl_prt @ ing_n @ ing_n_prt @ ing_cp @ ing_adjoin @ ap_adjoin @ ing_mod @ by_particle @ part_adjoin_by @ ing_mod_by @ ing_vadjoin @ depictive @ ing_vadjoin_pre @ while_w @ ing_front_w @ ing_vadjoin_w @ idm_noun @ idm_prep @ idm_of @ idm_make @ idm_take @ idm_catch @ become_of @ idm_keep @ idm_wage @ idm_let @ of_bc @ because_of @ ger_prep @ of_ger @ of_ger_n @ of_ger_a @ ing_dep @ been_prf @ begin_ing @ want_ing @ cause_ing @ ap_front @ poss_ger @ ger_prep_poss @ of_gerp @ of_gerp_n @ at_ger @ at_ger_n @ not_ing @ able_c @ being_able @ adj_to @ abs_dp @ abs_front @ purp_adjoin @ caus_pass @ voice_pass @ caus_pass_open @ voice_pass_open @ pp_adjoin_pass @ part_adjoin_pass @ pass_close @ by_agent @ by_agent_q @ pass_by @ pass_by_q @ pass_be @ tns_pres_pass @ tns_past_pass @ tns_aux_pass @ tns_pres_pass_p @ tns_past_pass_p @ pass_e @ and_tp_pass @ and_lvp_pass @ and_tp_atb_pass @ prt_cop @ ing_front_co @ bare_pl_piv @ bare_mass_piv @ sc_head @ sc_head_sg @ be_there @ there_dp @ there_ex @ there_ex_q @ tns_auxq_there @ tns_have_q @ tns_auxq_ppi @ agrs_q_only @ no_piv @ such_piv @ n_ev @ compound_ev @ a_ev @ the_ev @ cause_ev @ oc_cause @ sc_exist @ adv_tmp @ sc_temporal @ be_there_inf @ sc_adj_that @ it_adj_to @ be_it @ happen_that @ it_expl @ it_ex @ it_ex_q @ rel_op_for @ whom_for @ relativizer_for @ cleft_rel @ be_cleft @ cleft_not @ which_rw @ prep_rw @ pp_raise_rw @ relativizer_pp @ where_rel @ rel_op_contact @ relativizer_contact @ apred_raise_sl @ be_pred_sl
+  @ stative_dpsl @ object_dpsl @ object_dpsl_pl @ full_of_ex @ deprive_ex @ prep_n_dpsl_pl @ oc_dpsl @ object_dpsl_pl_obj @ object_dpsl_hnps @ object_dpsl_prt @ ing_n @ ing_n_prt @ ing_cp @ ing_adjoin @ ap_adjoin @ ing_mod @ by_particle @ part_adjoin_by @ ing_mod_by @ ing_vadjoin @ depictive @ ing_vadjoin_pre @ while_w @ ing_front_w @ ing_vadjoin_w @ idm_noun @ idm_prep @ idm_of @ idm_make @ idm_take @ idm_catch @ become_of @ idm_keep @ idm_wage @ idm_let @ of_bc @ because_of @ ger_prep @ of_ger @ of_ger_n @ of_ger_a @ ing_dep @ been_prf @ begin_ing @ want_ing @ cause_ing @ ap_front @ poss_ger @ ger_prep_poss @ of_gerp @ of_gerp_n @ at_ger @ at_ger_n @ not_ing @ able_c @ being_able @ adj_to @ abs_dp @ abs_front @ purp_adjoin @ caus_pass @ voice_pass @ caus_pass_open @ voice_pass_open @ pp_adjoin_pass @ part_adjoin_pass @ pass_close @ by_agent @ by_agent_q @ pass_by @ pass_by_q @ pass_be @ tns_pres_pass @ tns_past_pass @ tns_aux_pass @ tns_pres_pass_p @ tns_past_pass_p @ pass_e @ and_tp_pass @ and_lvp_pass @ and_tp_atb_pass @ prt_cop @ ing_front_co @ bare_pl_piv @ bare_mass_piv @ sc_head @ sc_head_sg @ be_there @ there_dp @ there_ex @ there_ex_q @ tns_auxq_there @ tns_have_q @ tns_auxq_ppi @ agrs_q_only @ no_piv @ such_piv @ n_ev @ compound_ev @ a_ev @ the_ev @ cause_ev @ oc_cause @ sc_exist @ adv_tmp @ sc_temporal @ be_there_inf @ sc_adj_that @ it_adj_to @ be_it @ happen_that @ it_expl @ it_ex @ it_ex_q @ rel_op_for @ whom_for @ relativizer_for @ cleft_rel @ be_cleft @ cleft_not @ which_rw @ prep_rw @ pp_raise_rw @ relativizer_pp @ where_rel @ rel_op_contact @ relativizer_contact @ apred_raise_sl @ be_pred_sl
   @ pro_sg @ pro_sg_agr @ pro_nsg3 @ pro_pl @ refl_sg @ refl_pl @ refl_indexical @ transvp_refl @ transvp_refl_pl @ ditrans @ ditrans_ex @ and_dp @ and_dp3 @ and_n @ and_gq
   @ voice_refl @ vstar_refl @ vstar_w_refl
   @ poss_sg @ poss_pl @ poss_their_sg @ poss_their_pl @ poss_mass @ bare_defs @ all_pl @ all_float @ all_mass @ name_poss @ air_canada @ behalf @ own_mod @ poss_own @ own_bare @ prf_n @ psv_n @ deprive_psv @ having_prf @ if_pre @ in_vain

@@ -80,6 +80,8 @@ Three markers mean something did not compose. They should never appear in a repo
 | `Acc(s, w)`, `Epi(s, w)` | `w` is a circumstantially accessible, or epistemic, alternative of the event `s` |
 | `Con(s, w)` | `w` is compatible with the content of the speech event `s` |
 | `Ful(s, w)` | in `w` the commitment or command `s` is fulfilled |
+| `Perm(s, w)` | `w` is compatible with the permission given in `s` |
+| `Pur(s, w)` | in `w` the purpose of `s` is fulfilled |
 | `Pret(s, w)` | `w` is compatible with what is pretended in `s` |
 | `Percept(s, s')` | the eventuality `s'` is perceived in `s` |
 | `InOcc(x, s)` | `x` takes part in the occasion `s` that a generic or habitual quantifies over |

@@ -1,6 +1,6 @@
 # TESS — Type-Evaluating Semantic System
 
-**David Van Bruwaene** · version 0.8.0
+**David Van Bruwaene** · version 0.9.0
 
 TESS parses English sentences with a Minimalist Grammar and composes, for each reading, an
 event-semantic logical form with two coordinates: what the sentence asserts and what it
@@ -12,7 +12,7 @@ $ tess parse "the lion relaxed"
 the lion relaxed
   1 reading
 
-  [1] E s_{955} (E s_{956} (((Agent(s_{955},the x_{443}[lion(x_{443})]) & (relax(s_{956}) & cause({s_{955}},s_{956}))) & ...
+  [1] E s_{15} (E s_{16} (((Agent(s_{15},the x_{18}[lion(x_{18})]) & (relax(s_{16}) & cause({s_{15}},s_{16}))) & ...
       presupposes: nothing
 ```
 
@@ -28,6 +28,41 @@ the lion relaxed
   - plural types and an interpretation of plurality (v0.5's plural constructors had none);
   - tense, modal and degree semantics;
   - an evaluator over finite models.
+
+## TESS reads Aesop
+
+Aesop's fables are TESS's obstacle course: 1,651 sentences (Townsend's translation, Project Gutenberg #21) that nobody wrote with
+a parser in mind, full of talking animals, hard bargains and people being set upon by robbers.
+
+**It handles 504 of them, just over 30%** (493 statements and commands, and 11 questions), up from 127 in September 2026. For example:
+
+```bash
+dune exec tess -- parse "the lion laughed and let him go"
+```
+
+TESS gives this one reading. Tidied up:
+
+- the lion did something that caused a laughing, and caused a letting, both in the past;
+- the letting was directed to *him*, and there is a world the permission allows in which he goes.
+
+So the lion laughed and gave leave, and TESS does not claim the mouse actually went. That is right: the sentence does not say so.
+
+It can also be very literal. *Birds of a feather flock together* gets four readings, and in every one of them each bird has a feather.
+
+**How to read the number.** A parse is not yet a right reading. An audit covered the 352 sentences that parsed in under 10 seconds
+with at most eight readings, from a random sample and a check of the newest ones: an estimated 90% (±6 points) have a reading that
+says what the sentence means. Slow and very ambiguous sentences were not measured as a group. One AI grader made the judgements, on
+the build before this release, and no person has checked them. Most of the sentences TESS cannot handle contain a word it does not
+know. The sentence list and the program that counts are not part of this release.
+
+## New in 0.9.0
+
+- **Speed.** Parsing is about 180 times faster on a set of 20 test sentences, with no change in their readings. A first pass over strings and
+  features finds which pieces can reach a complete parse, and only those are built.
+- A bare noun in a report of one past event is no longer also read as a generality: *the lion caught mice* is about some mice, not mice in general.
+- *a lion does not relax* and *a lion will relax* have general readings, as *a lion relaxes* had.
+- Infinitives with a missing object: *he gave them some water to drink*, *he had nothing to eat*.
+- *he found the nest destroyed* as finding it in that state, *he bit me hard*, and a vocative at the end (*he is dead dear mother*).
 
 ## New in 0.8.0
 

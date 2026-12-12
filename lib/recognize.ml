@@ -128,15 +128,26 @@ let yield ch = cat3 ch.spc ch.hd ch.cmp
 let is_licensee (_,s) = s = Minus || s = SMinus
 let lexical_chain s = { spc = Nil; hd = s; cmp = Nil }
 
+(* each lexicon is scanned once: its entries by word form, in lexicon order, and its null heads; keyed on physical identity, the last four kept *)
+let lex_indexes : (Lxcn.t list * ((string, Lxcn.t list) Hashtbl.t * Lxcn.t list)) list ref = ref []
+let lex_index lxcn = match List.assq_opt lxcn !lex_indexes with
+  | Stdlib.Option.Some i -> i
+  | _ ->
+    let t = Hashtbl.create 4096 in
+    List.iter (fun (e : Lxcn.t) -> Inflection.iter (fun w ->
+      Hashtbl.replace t w (e :: (try Hashtbl.find t w with Not_found -> []))) e.Lxcn.morphology) (List.rev lxcn);
+    let nulls = List.filter (fun (e : Lxcn.t) ->
+      is_null_form (match fst e.Lxcn.syntactic_cat with x :: _ -> x | [] -> "")) lxcn in
+    lex_indexes := (lxcn, (t, nulls)) :: List.filteri (fun i _ -> i < 3) !lex_indexes;
+    (t, nulls)
+
 let entries_for lxcn w =
   let w = String.lowercase_ascii w in
   (* additive, not a fallback: a token may be both an enumerated cardinal and a quantity *)
-  List.filter (fun (e : Lxcn.t) -> Inflection.mem w e.Lxcn.morphology) lxcn
+  (try Hashtbl.find (fst (lex_index lxcn)) w with Not_found -> [])
   @ List.concat_map (fun gen -> gen w) !Tess.open_class
 
-let null_entries lxcn =
-  List.filter (fun (e : Lxcn.t) ->
-    let f = match fst e.Lxcn.syntactic_cat with x :: _ -> x | [] -> "" in is_null_form f) lxcn
+let null_entries lxcn = snd (lex_index lxcn)
 
 (* the words of the sentence being parsed, from which a mentioned selectee's name is read (RightQ) *)
 let surface : string array ref = ref [||]
@@ -226,6 +237,31 @@ let to_quote_misplaced i (e : Lxcn.t) =
 let mid_misplaced a i (e : Lxcn.t) = List.mem (MidO, Cat) (snd e.Lxcn.syntactic_cat)
   && not (List.exists (fun j -> has_entry (List.mem (MidO, Right)) a.(j)) (List.init i (fun j -> j))
           && List.exists (fun j -> j > i && !surface.(j) = "to") (List.init (Array.length !surface) (fun j -> j)))
+(* D511: gap_sites.(k) when word k is a transitive verb after `to', with no object word after it, and a verb that selects ToCG stands two words or more before `to' *)
+let gap_sites : bool array ref = ref [||]
+let find_gap_sites ents =
+  let a = Array.of_list ents in
+  let nominal c = c = N || c = Npl || c = Nmass in
+  let starts_object fs = match fs with
+    | ((DP | DPsl | RDP | RFL), Cat) :: _ | (_, Right) :: ((DP | DPsl), Cat) :: _ -> true
+    | (c, Cat) :: _ -> nominal c
+    | (c, Right) :: (c', Cat) :: _ -> nominal c && nominal c'
+    | _ -> false in
+  let trans fs = match fs with (DP, Right) :: (KObj, Pos) :: (VB, Cat) :: _ -> true | _ -> false in
+  let selects k = List.exists (fun j -> has_entry (List.mem (ToCG, Right)) a.(j)) (List.init (max 0 (k - 2)) (fun j -> j)) in
+  Array.init (Array.length a) (fun k -> k > 2 && !surface.(k - 1) = "to" && has_entry trans a.(k) && selects k
+    && not (k + 1 < Array.length a && has_entry starts_object a.(k + 1)))
+let gap_site k = k >= 0 && k < Array.length !gap_sites && !gap_sites.(k)
+let gap_misplaced a i (e : Lxcn.t) = let fs = snd e.Lxcn.syntactic_cat in
+  (List.mem (ToCG, Cat) fs && not (gap_site (i + 1)))
+  || (List.mem (MidG, Cat) fs && not (List.exists gap_site (List.init (Array.length !gap_sites) (fun k -> if k > i + 2 then k else -1))
+       && i > 1 && List.exists (fun j -> has_entry (List.mem (MidG, Right)) a.(j)) (List.init (i - 1) (fun j -> j))))
+  || (List.mem (ToCG, Right) fs && not (List.exists gap_site (List.init (Array.length !gap_sites) (fun k -> if k > i + 2 then k else -1))))
+(* D511: what is given or had to eat is some food, never food in general *)
+let gap_theme_gen a b = List.mem (ToCG, Right) a.feats
+  && (match b.sem with
+      | Lambda (CF (s, TF), f) -> (match f (Lambda (s, fun _ -> T ("gap-probe", []))) with D (Gen, _, _, _) -> true | _ -> false)
+      | _ -> false)
 (* D450: a tag twin needs a speaker and a clause of two words or more after its verb *)
 let qts_misplaced i (e : Lxcn.t) = List.mem (QTS, Cat) (snd e.Lxcn.syntactic_cat) && Array.length !surface - i - 1 < 3
 (* D451: the two asyndeton heads, and the sentences they are kept out of: an attitude, communicative or tag verb would read its clause as a second root clause *)
@@ -284,11 +320,11 @@ let contact_sites ents =
     (* D482: in `what reason he had' the pronoun begins the question's clause *)
     && not (List.mem (w (i - 1)) ["what"; "which"])
     && not (tagv (i - 1) || tagv (i - 2)))
-(* D501: the general `a N' entries exist only where `a' or `an' precedes a present singular form *)
-let is_gen_entry (e : Lxcn.t) = List.exists (fun (c, _) -> c = KGen || c = TPg) (snd e.Lxcn.syntactic_cat)
+(* D501, D506, D507: the general `a N' entries exist only where `a' or `an' precedes a present singular form, does or will *)
+let is_gen_entry (e : Lxcn.t) = List.exists (fun (c, _) -> c = KGen || c = TPg || c = TAuxg) (snd e.Lxcn.syntactic_cat)
 let gen_site words ents =
   let rec go seen = function
-    | (w, es) :: r -> (seen && (w = "is" || List.exists (fun (e : Lxcn.t) -> List.mem (SG3, SMinus) (snd e.Lxcn.syntactic_cat)) es))
+    | (w, es) :: r -> (seen && (List.mem w ["is"; "does"; "doesn't"; "does-not"; "will"] || List.exists (fun (e : Lxcn.t) -> List.mem (SG3, SMinus) (snd e.Lxcn.syntactic_cat)) es))
         || go (seen || w = "a" || w = "an") r
     | [] -> false in
   go false (List.combine words ents)
@@ -322,14 +358,14 @@ let axioms lxcn words =
   let ents = List.map (entries_for lxcn) words in
   contact_after := contact_sites ents; contact_of := words;
   (let (c, v) = appos_competing ents in appos_competes := c; appos_contact := v);
-  double_object := double_object_sites ents;
+  double_object := double_object_sites ents; gap_sites := find_gap_sites ents;
   let contact = Array.exists (fun b -> b) !contact_after in
   let generic = gen_site words ents in
   let asyn = n >= 4 && not (asyn_blocked ents) in
   let ea = Array.of_list ents in
   List.iteri (fun i (w, es) ->
     List.iter (fun (e : Lxcn.t) -> if not (initial_main_do i w e || does_q_misagrees i w e || bare_own_before_noun lxcn i e || begin_having i e || rel_pp_misplaced ea i e
-                                           || to_quote_misplaced i e || qts_misplaced i e || vt_misplaced ea i e || mid_misplaced ea i e
+                                           || to_quote_misplaced i e || qts_misplaced i e || vt_misplaced ea i e || mid_misplaced ea i e || gap_misplaced ea i e
                                            || (not generic && is_gen_entry e)) then
       out := { ch = lexical_chain (Sp (i, i+1)); feats = snd e.Lxcn.syntactic_cat;
                movers = []; sem = e.Lxcn.expression; presup = e.Lxcn.presup;
@@ -339,17 +375,18 @@ let axioms lxcn words =
   let has_toq = lex_has ToQh and has_qts = lex_has QTS in
   (* D495: the participle's object-control head only beside a verb that selects it *)
   let has_ingco = List.exists (fun it -> List.mem (IngCO, Right) it.feats) !out in
+  let has_gap = Array.exists (fun b -> b) !gap_sites in
   let have_q = List.exists (fun i -> have_q_word i) (List.init n (fun i -> i)) in
   let nulls = List.filter (fun e -> (generic || not (is_gen_entry e)) && (have_q || not (is_have_q_entry (snd e.Lxcn.syntactic_cat))) && (contact || not (is_contact_entry e)) && (asyn || not (is_asyn_entry e))
     && (has_toq || not (is_to_quote_entry e)) && (has_qts || not (is_tag_cont_entry e))
+    && (has_gap || not (List.mem (WHg, Minus) (snd e.Lxcn.syntactic_cat)))
     && (has_ingco || not (List.mem (IngCO, Cat) (snd e.Lxcn.syntactic_cat)))) (null_entries lxcn) in
-  for _ = 0 to n do
-    List.iter (fun (e : Lxcn.t) ->
+  (* one copy: items are used freely, so a second is refused as a duplicate *)
+  List.iter (fun (e : Lxcn.t) ->
       out := { ch = lexical_chain Nil; feats = snd e.Lxcn.syntactic_cat;
                movers = []; sem = e.Lxcn.expression; presup = e.Lxcn.presup;
                herit = e.Lxcn.heritage; no_accom = e.Lxcn.no_accom;
-               lex = true; shifted = false; deriv = DLex } :: !out) nulls
-  done;
+               lex = true; shifted = false; deriv = DLex } :: !out) nulls;
   !out
 
 (* the current engine's at-issue composition, by default the volume's `compose' *)
@@ -452,6 +489,76 @@ let rec atb_head it = match it.deriv with
   | DLex -> [it]
   | DMove (x, _) -> atb_head x
   | DMerge (f, _, _) -> if f.lex then [f] else atb_head f
+(* D505: verbs of state, which TESS builds as events with an Agent, so the logical form cannot tell them apart *)
+let state_verb_forms = Hashtbl.create 256
+let () =
+  let reg r = let e = String.ends_with ~suffix:"e" r in
+    [r; r ^ "s"; (if e then r ^ "d" else r ^ "ed"); (if e then String.sub r 0 (String.length r - 1) else r) ^ "ing"] in
+  List.iter (fun w -> Hashtbl.replace state_verb_forms w ())
+    (List.concat_map reg ["love"; "hate"; "like"; "dislike"; "fear"; "dread"; "admire"; "respect"; "value"; "despise"; "detest";
+       "trust"; "distrust"; "doubt"; "want"; "desire"; "need"; "lack"; "own"; "possess"; "resemble"; "contain"; "deserve"; "live"; "reside"; "inhabit"; "exist"; "believe"]
+     @ ["pity"; "pities"; "pitied"; "pitying"; "envy"; "envies"; "envied"; "envying"; "know"; "knows"; "knew"; "known"; "knowing";
+        "understand"; "understands"; "understood"; "understanding"; "have"; "has"; "had"; "having"; "belong"; "belongs"; "belonged"; "belonging";
+        "prefer"; "prefers"; "preferred"; "preferring"; "abhor"; "abhors"; "abhorred"; "abhorring"; "dwell"; "dwells"; "dwelt"; "dwelled"; "dwelling"])
+(* D505: the generic bare noun: only its null determiners are empty heads over Npl or Nmass owing QT *)
+let bare_generic b = List.mem (QT, SMinus) b.feats && (match atb_head b with
+  | [h] -> h.ch.hd = Nil && (match h.feats with ((Npl | Nmass), Right) :: (DP, Cat) :: _ -> true | _ -> false)
+  | _ -> false)
+(* a slot that checks its DP's case on the spot: an object's or a preposition's, never a subject's *)
+let object_slot f = match f.feats with (DP, _) :: (k, Pos) :: _ -> k <> KNom && k <> KNom2 | _ -> false
+let verbal_cat c = List.mem c [VB; VBpass; PassV; CausP; CausPpass; CausPco; CausPq; LvP; LvPe; LvPc; ProgP; PerfP; PassP; NegD; NegL]
+(* the group atom's verb, judged once its constitutive Voice is on: its rule and habit Voices are states *)
+let verbal_below c = verbal_cat c || c = VBg || c = CausPg
+let owes_qt (_, mf, _) = List.mem (QT, SMinus) mf
+let finite_head f = f.lex && List.exists (fun (c, s) -> s = Cat && List.mem c [TP; TPp; TPg; TAuxg; TAux; TAuxV; TAuxD; TAuxQ; NegP; BareC; BareCN]) f.feats
+let word_of it = match it.ch.hd with Sp (i, _) when i < Array.length !surface -> !surface.(i) | _ -> ""
+let rec verb_words it = match it.deriv with
+  | DLex -> if it.ch.hd <> Nil && List.exists (fun f -> f = (VB, Cat) || f = (VBpass, Cat) || f = (PassV, Cat) || f = (VBg, Cat)) it.feats then [word_of it] else []
+  | DMove (x, _) -> verb_words x
+  | DMerge (f, c, _) -> verb_words f @ (match c.feats with (k, Cat) :: _ when verbal_below k -> verb_words c | _ -> [])
+(* the verbs of the smallest projection or conjunct around a generic object, or None when the mover is something else or a finite tense stands between *)
+let rec gen_object it e = match it.deriv with
+  | DLex -> Stdlib.Option.none
+  | DMove (x, _) -> gen_object x e
+  | DMerge (f, c, _) ->
+      let has i = List.exists (fun (_, _, ms) -> (match ms with Owed e' | Used e' -> e') == e) i.movers in
+      let r = if has f then gen_object f e
+        else if has c then (if finite_head f || (f.lex && word_of f = "accustomed") then Stdlib.Option.none else
+          match gen_object c e, c.feats with
+          | Stdlib.Option.Some _, (k, Cat) :: _ when not (verbal_below k) -> Stdlib.Option.some []
+          | r, _ -> r)
+        else if object_slot f && bare_generic c then Stdlib.Option.some [] else Stdlib.Option.none in
+      (match r with Stdlib.Option.Some [] -> Stdlib.Option.some (verb_words it) | r -> r)
+let event_verbs ws = ws <> [] && not (List.for_all (Hashtbl.mem state_verb_forms) ws)
+let gen_object_event it (_, _, ms) = match gen_object it (match ms with Owed e | Used e -> e) with
+  | Stdlib.Option.Some ws -> event_verbs ws | Stdlib.Option.None -> false
+(* a conjunct below the tense has its own landing site, causp_qclose *)
+let rec gen_closed it = match it.deriv with
+  | DLex -> false
+  | DMove (x, _) -> gen_closed x
+  | DMerge (f, c, _) ->
+      (match f.feats with
+       | (CausP, Right) :: (QT, SPos) :: _ when f.lex -> List.exists (fun m -> owes_qt m && gen_object_event c m) c.movers
+       | _ -> false)
+      || gen_closed f || (not (finite_head f) && gen_closed c)
+(* D505: one past event is no evidence for a generality, so a bare-noun generic merged as an object or under a preposition is dead once its own clause is past and has an agent *)
+let gen_past_dead a b arest =
+  let direct = object_slot a && bare_generic b in
+  let head = a.lex && (match a.feats with
+    | ((LvP | ProgP | PerfP | PassP), _) :: _ -> finite_head a && (List.mem (PST, SPos) arest || List.mem (word_of a) ["did"; "didn't"; "did-not"]
+                                                                  || (a.ch.hd = Nil && List.exists (fun f -> f = (BareC, Cat) || f = (BareCN, Cat)) arest && Array.mem "did" !surface))
+    | (NegD, _) :: _ -> word_of a = "did" || (a.ch.hd = Nil && Array.mem "did" !surface)
+    | _ -> false) in
+  (* `was caught and squeezed to death': the second participle borrows the first one's tense *)
+  let borrowed = (match a.feats with (TPp, RightATB) :: _ -> List.exists (fun h -> List.mem (PST, SPos) h.feats) (atb_head b) | _ -> false) in
+  let conj = head && Array.exists (fun w -> w = "and" || w = "but" || w = "or") !surface in
+  (direct || conj || List.exists owes_qt a.movers || List.exists owes_qt b.movers)
+  && (head || borrowed || (List.exists (fun (c, s) -> s = Cat && verbal_cat c) arest
+               && (List.mem (PST, SMinus) arest || List.exists (fun (_, mf, _) -> List.mem (PST, SMinus) mf) a.movers
+                   || List.exists (fun (_, mf, _) -> List.mem (PST, SMinus) mf) b.movers)))
+  (* a finite head itself ends the clause, so there the movers are read below it *)
+  && (let it = if head then b else if borrowed then a else { a with feats = arest; movers = a.movers @ b.movers; deriv = DMerge (a, b, BComposed) } in
+      (direct && event_verbs (verb_words it)) || List.exists (fun m -> owes_qt m && gen_object_event it m) it.movers || (conj && gen_closed b))
 (* a simple eventive TP: its head is a null tense head over LvP, a clause CausP coordination already derives *)
 let simple_eventive_tp it = match atb_head it with
   | [h] -> (match h.feats with (LvP, Right) :: _ -> yield h.ch = Good Nil | _ -> false)
@@ -571,7 +678,7 @@ let ing_front_over_by_agent a b = a.lex
   && by_agent_on_spine b
 
 (* D319: a to-infinitive right after the raised verb's `not' keeps D116's narrow `not to V' only, as D161 has it *)
-let to_inf_cats = [ToC; ToCn; ToCO; ToCOn; ToCIO; ToP; ToF]
+let to_inf_cats = [ToC; ToCn; ToCO; ToCG; ToCOn; ToCIO; ToP; ToF]
 let rec to_inf_at pos it =
   (match it.feats, yield it.ch with
    | (c, Cat) :: _, Good (Sp (st, _)) when st = pos && List.mem c to_inf_cats -> true
@@ -590,12 +697,25 @@ let auxv_no_gap a b = a.lex && (List.mem (TAuxV, Cat) a.feats || List.mem (JAuxV
   && (match b.ch.hd, b.ch.cmp with Sp (_, he), Sp (cs, _) -> cs <> he + 1 | _ -> false)
 (* tns_auxv raises a verb, never the head of an LvP adjunct or auxiliary (yet, ever, been), which selects LvP itself *)
 let rec head_lex it = match it.deriv with DLex -> it | DMerge (f, _, _) -> head_lex f | DMove (x, _) -> head_lex x
+(* D511: with a recipient, the theme is what is drunk, never the drinker, when the infinitive's missing object is an understood one *)
+let gap_theme_agent a b = (match a.feats with (ToCO, Right) :: _ -> true | _ -> false)
+  && (let rec after_to it = match it.deriv with
+        | DLex -> false
+        | DMove (x, _) -> after_to x
+        | DMerge (f, x, _) -> (match x.feats, (head_lex x).feats with (MidO, Cat) :: _, (DP, Right) :: _ -> true | _ -> false) || after_to f in
+      match (head_lex a).feats with (DP, Right) :: (KObj, Pos) :: (DP, Right) :: (KObj2, Pos) :: _ -> true | (MidO, Right) :: _ -> after_to a | _ -> false)
+  && (match yield b.ch with
+      | Good (Sp (st, _)) -> gap_site (st + 1) && List.mem !surface.(st + 1) ["drink"; "eat"; "enjoy"]
+      | _ -> false)
 let double_object_before b = match yield b.ch with
   | Good (Sp (st, _)) -> let f = ref false in Array.iteri (fun i d -> if d && i < st then f := true) !double_object; !f
       (* `do', elsewhere the auxiliary, takes two objects only right before the first (`did a man a favour') *)
       || (st > 0 && List.mem (String.lowercase_ascii (!surface).(st - 1)) ["do"; "does"; "did"; "done"; "doing"])
   | _ -> true
 (* D350/D351: an appositive or `you who' DP is refused where an object licensor checks it, or `gave his son a horse' and `asked you who relaxed' read as one object *)
+(* D510: the thing said is never `you fellows', who are addressed in the quote *)
+let after_say a b = match (head_lex a).ch.hd, yield b.ch with
+  | Sp (i, _), Good (Sp (st, _)) -> i < st && List.mem !surface.(i) ["say"; "says"; "said"; "saying"] | _ -> false
 let appos_object a b =
   List.exists (fun f -> f = (KObj, Pos) || f = (KObj2, Pos)) a.feats
   && (let h = head_lex b in match h.feats, h.ch.hd with
@@ -610,8 +730,12 @@ let appos_object a b =
       | [((RC | RCpl), Right); (DP, Cat); (K, Minus)], Sp (i, _) -> i < Array.length !surface && !surface.(i) = "you"
       (* D488: `gave you apples' is a recipient and a theme, never `you apples' *)
       | [(Npl, Right); (DP, Cat); (K, Minus)], Sp (i, _) -> i < Array.length !surface && List.mem !surface.(i) ["you"; "us"]
-        && not (List.mem (OfPart, Cat) a.feats) && double_object_before b
+        && not (List.mem (OfPart, Cat) a.feats) && (double_object_before b || after_say a b)
       | _ -> false)
+(* D510: a clause with a final `dear N' is a root clause, so it starts the sentence *)
+let dear_voc_embedded a b = match a.feats, (head_lex a).ch.hd, yield b.ch with
+  | [((ST | QC), Right); ((ST | QC), Cat)], Sp (i, _), Good (Sp (st, _)) -> !surface.(i) = "dear" && st <> 0
+  | _ -> false
 (* D378: `you who RC' refuses a relative whose first word after `who' is a third-singular present verb or auxiliary *)
 let sg3_present_words = ["is"; "has"; "does"; "isn't"; "hasn't"; "doesn't"]
 let rec leaf_at pos it = match it.deriv with
@@ -748,20 +872,25 @@ let rec merge_core a b =
          && not (y = DP && rcpl_op_dead a b brest)
          && not (y = PartPby && by_particle_before_ing b)
          && not ((y = DP || y = DPsl) && (light_shifted_object a b || pronoun_after_particle a b))
-         && not (y = DP && (appos_object a b || spec_dp_apart a b || appos_def_dead a b || refl_misagrees a b || quantified_equative a b))
+         && not (y = DP && (appos_object a b || spec_dp_apart a b || appos_def_dead a b || refl_misagrees a b || gap_theme_gen a b || quantified_equative a b))
          && not (y = RC && (you_rel_sg3 a b || all_who a b))
          && not (y = VP && contact_not_after_noun a b)
+         && not ((y = ST || y = QC) && dear_voc_embedded a b)
+         && not (y = ToCO && gap_theme_agent a b)
+         (* D511: a goal of the other number never waits for the theme's place *)
+         && not (y = MidG && not (gate_by_type a.sem b.sem))
          && not ((y = ST || y = JusP || y = VP || y = QTS || y = QC) && root_pair_misplaced a b)
          && not (y = PP && wh_pp_in_noun a brest)
          && not (y = ST && ing_front_over_by_agent a b)
          && not ((y = TAuxV || y = JAuxV) && (not_before_to_inf a b || nt_mismatch a b))
          && not (sel = CLeftO && (auxv_no_gap a b || auxv_non_verb a b || raise_twin_dead a b || have_q_other a b || have_twin_dead a b))
-         (* D300: a quantifier owed from a CausP conjunct would scope over the whole coordination; causp_qclose takes it inside *)
+         (* D300: a quantifier owed from a CausP conjunct would scope over the whole coordination; causp_qclose takes it inside; D511: nor may one conjunct alone miss its object *)
          && not (x = CausP && List.mem (CausPco, Cat) arest
-                 && List.exists (fun (_, mf, _) -> List.exists (fun (c, _) -> c = QT) mf) b.movers)
+                 && List.exists (fun (_, mf, _) -> List.exists (fun (c, _) -> c = QT || c = WHg) mf) b.movers)
          && not (x = TP && List.mem (TPq, Cat) arest && not (qclose_wanted b))
          && not (bare_past_conjunct x arest b)
-         && not (x = Vt && (vt_form_mismatch arest brest || (sel = CRight && not b.lex))) ->
+         && not (x = Vt && (vt_form_mismatch arest brest || (sel = CRight && not b.lex)))
+         && not (gen_past_dead a b arest) ->
       let projected = if sel = Left then brest else arest in
       (* ATB drops the left conjunct's movers: each is identical to one the right conjunct passed up *)
       let movers' = if sel = RightATB then a.movers @ atb_left_extras b a else a.movers @ b.movers in
@@ -828,7 +957,7 @@ let rec merge_core a b =
       if not (smc_ok pending) then (if !phase then incr n_smc_reject; [])
       else if sel <> Left && npi_starved arest pending then []
       (* D322: relativizer_pl and tns_pres_rel are dead without the mover they check, which only rel_op_agr supplies; D408: split_tag_top likewise; D447: neg_of_no *)
-      else if (match arest with ((WHpl | SG3R | QTG | WHpp | WHc) as c, Pos) :: _ | ((WHpl | SG3R | QTG | NoOf) as c, SPos) :: _ ->
+      else if (match arest with ((WHpl | SG3R | QTG | WHpp | WHc | WHg) as c, Pos) :: _ | ((WHpl | SG3R | QTG | NoOf) as c, SPos) :: _ ->
                  not (List.exists (fun (_, mf, _) -> match mf with (c', _) :: _ -> c' = c | _ -> false) pending)
                | _ -> false) then []
       else if List.exists is_licensee brest && not covert_only then
@@ -1323,6 +1452,7 @@ let pp_mover_behind it =
   it.movers <> [] && (match yield it.ch with
     | Good (Sp (st, en)) -> List.exists (fun (mc, mf, _) -> match mf, yield mc with
         | ((WHpp | WHQO), _) :: _, Good (Sp (_, me)) -> st < me
+        | (WHg, _) :: _, _ -> not (gap_site st || gap_site (st + 1))
         | (WHc, _) :: _, _ -> !contact_of == !surface_of && not (contact_window st en)
         | _ -> false) it.movers
     | _ -> false)
@@ -1338,6 +1468,266 @@ let two_wh it =
   | [] -> false
   | ((mc, _, _) as m) :: r -> bad mc || r <> [] || List.exists (fun m' -> m' != m && (owes [WH; WHpl; WHpp; WHc] m' || clash m m')) it.movers
 
+(* D512: every overt piece of an item surfaces once in the sentence, specifiers only grow leftward and complements rightward, and a gap beside the head closes only by raising the head out;
+   so an item is dead if two pieces share a word, a mover's string has a gap, or its own has one that neither stays closed in place nor is left closed by head movement *)
+let string_filter = ref true
+let string_dead ax n =
+  let raised = Hashtbl.create 64 in
+  List.iter (fun it -> List.iter (fun (c, s) -> if s = CRight || s = CLeft || s = CLeftO then Hashtbl.replace raised c ()) it.feats) ax;
+  let adj x y = match x, y with Sp (_, e), Sp (s, _) -> e = s | _ -> true in
+  let rec use mask = function
+    | [] -> mask
+    | Nil :: r -> use mask r
+    | Sp (i, j) :: r -> let m = ((1 lsl (j - i)) - 1) lsl i in if mask land m <> 0 then -1 else use (mask lor m) r in
+  let closed c = adj c.spc c.hd && adj c.hd c.cmp && (c.hd <> Nil || adj c.spc c.cmp) in
+  let rec movers mask = function
+    | [] -> false
+    | (c, _, _) :: r -> not (closed c) || (let m = use mask [c.spc; c.hd; c.cmp] in m < 0 || movers m r) in
+  if n > 61 || not !string_filter then (fun _ -> false) else
+  fun it ->
+    let m = use 0 [it.ch.spc; it.ch.hd; it.ch.cmp] in
+    m < 0 || movers m it.movers
+    || (not (closed it.ch) && (not (adj it.ch.spc it.ch.cmp) || (match it.feats with
+         | (_, Cat) :: rest when List.exists (fun (_, l) -> l = Minus) rest -> true
+         (* a Left selector projects its argument's category, unknown here *)
+         | fs when List.exists (fun (_, l) -> l = Left) fs -> false
+         | fs -> (match List.find_opt (fun (_, l) -> l = Cat) fs with Stdlib.Option.Some (c, _) -> not (Hashtbl.mem raised c) | _ -> false))))
+
+(* D512: a coarse chart over strings and features alone, whose rules are `merge' and `move' without the refusals that read a meaning or a derivation; an item whose projection reaches no complete coarse item is dead.
+   A new way to combine items added to `merge' or `move' must be added here too, or its parses are lost. TESS_FULL_CHART keeps the dead items, for probes that study the chart *)
+let coarse_filter = ref (Sys.getenv_opt "TESS_FULL_CHART" = Stdlib.Option.none)
+(* audit: the fine chart is built whole and every step in it must be a coarse step; `coarse_break' drops one coarse rule as the positive control *)
+let coarse_audit = ref false
+let coarse_break = ref false
+let n_coarse_checked = ref 0 and n_coarse_missing = ref 0
+let coarse_missing : (item * item option * item) list ref = ref []
+module FeatTbl = Hashtbl.Make (struct
+  type t = feature list
+  let equal (a : t) b = a == b || a = b
+  let hash (l : t) = List.fold_left (fun h (c, s) -> (h * 31 + Hashtbl.hash c) * 7 + Hashtbl.hash s) 17 l land max_int
+end)
+module KeyTbl = Hashtbl.Make (struct
+  type t = int list
+  let rec equal (a : t) b = match a, b with [], [] -> true | (x : int) :: r, y :: s -> x = y && equal r s | _ -> false
+  let hash (l : t) = List.fold_left (fun h x -> (h * 1000003) lxor x) 7 l land max_int
+end)
+let sp_code = function Nil -> 0 | Sp (i, j) -> i * 1024 + j
+let chain_code c = (((sp_code c.spc lsl 20) lor sp_code c.hd) lsl 20) lor sp_code c.cmp
+let coarse_key feat_id it =
+  let rec pairs = function [] -> [] | (c, f, _) :: r -> (chain_code c, feat_id f) :: pairs r in
+  let ms = match pairs it.movers with ([] | [_]) as l -> l | l -> List.sort compare l in
+  chain_code it.ch :: (feat_id it.feats * 4 + (if it.lex then 2 else 0) + (if it.shifted then 1 else 0))
+  :: List.concat_map (fun (c, f) -> [c; f]) ms
+
+(* the left conjunct's quantifiers are the only movers it may keep to itself; the meaning tests of `atb_split' are dropped *)
+let coarse_atb bms ams =
+  let qt (_, f, _) = f = [(QT, SMinus)] in
+  let same (cb, fb, _) (ca, fa, _) = sp_eq cb.spc ca.spc && sp_eq cb.hd ca.hd && sp_eq cb.cmp ca.cmp && fb = fa in
+  let rec remove m = function [] -> Stdlib.Option.none | x :: r -> if same m x then Stdlib.Option.some r else Stdlib.Option.map (fun r -> x :: r) (remove m r) in
+  let rec go bms ams bx = match bms with
+    | [] -> if List.for_all qt ams then Stdlib.Option.some bx else Stdlib.Option.none
+    | m :: rest -> if qt m then go rest ams (m :: bx) else
+        (match remove m ams with Stdlib.Option.Some r -> go rest r bx | _ -> Stdlib.Option.none) in
+  go bms ams []
+
+let rec coarse_merge a b = match a.feats, b.feats with
+  | (x, RightQ) :: arest, (y, Cat) :: _ when x = y ->
+      (match mention b with Stdlib.Option.Some (_, b') -> coarse_merge { a with feats = (x, Right) :: arest } b' | _ -> [])
+  | (x, sel) :: arest, (y, Cat) :: brest
+    when x = y && (sel = Right || sel = Left || sel = CRight || sel = CLeft || sel = CLeftO || sel = RightB || sel = RightO || sel = RightATB)
+         && not (sel = RightB && b.movers <> [])
+         && not (b.shifted && not (sel = CRight || sel = CLeft || sel = CLeftO))
+         && not (!coarse_break && sel = CRight) ->
+      let extras = if sel = RightATB then (if List.exists is_licensee brest then Stdlib.Option.none else coarse_atb b.movers a.movers) else Stdlib.Option.some b.movers in
+      let overt = List.exists (fun (_, sl) -> sl = Minus) brest and owing = List.exists is_licensee brest in
+      let by = yield b.ch in
+      (* the string first: it refuses most pairs *)
+      let chs =
+        if owing && overt then [a.ch]
+        else if sel = CRight || sel = CLeft || sel = CLeftO then
+          if sel = CLeftO && b.ch.hd = Nil then [] else
+          (match (if sel = CRight then cat2 b.ch.hd a.ch.hd else cat2 a.ch.hd b.ch.hd),
+                 (match cat2 b.ch.spc b.ch.cmp with Good r -> cat2 r a.ch.cmp | Bad -> Bad) with
+           | Good h, Good rem -> [{ spc = a.ch.spc; hd = h; cmp = rem }] | _ -> [])
+        else if a.lex then
+          (match by with
+           | Bad -> []
+           | Good (Sp (bs, _)) when (match a.ch.hd with Sp (_, he) -> he > bs | Nil -> false) -> []
+           | Good by -> (match cat2 a.ch.cmp by with Good c -> [{ a.ch with cmp = c }] | Bad -> []))
+        else
+          (match by with
+           | Bad -> []
+           | Good (Sp (bs, be)) when (match a.ch.hd with Sp (hs, he) -> bs < he && hs < be | Nil -> false)
+                                  || (match a.ch.cmp with Sp (cs, _) -> be > cs | Nil -> false) -> []
+           | Good by -> (match cat2 by a.ch.spc with Good s -> [{ a.ch with spc = s }] | Bad -> [])) in
+      (match chs, extras with
+       | [], _ | _, Stdlib.Option.None -> []
+       | ch :: _, Stdlib.Option.Some extras ->
+         if (sel = RightO && by = Good Nil)
+            || (sel = RightATB && not (atb_adjacent a b))
+            || (y = VP && (rcpl_leaks a b || contact_not_after_noun a b))
+            || (y = DP && (rcpl_op_dead a b brest
+                           || (match a.feats with (DP, RightO) :: (K, Pos) :: _ -> (match yield a.ch, by with Good (Sp (st, _)), Good (Sp (_, en)) -> en <> st | _ -> true) | _ -> false)))
+            || (y = PartPby && by_particle_before_ing b)
+            || (y = RC && all_who a b)
+            || ((y = ST || y = JusP || y = VP || y = QTS || y = QC) && root_pair_misplaced a b)
+            || (y = PP && wh_pp_in_noun a brest)
+            || ((y = TAuxV || y = JAuxV) && nt_mismatch a b)
+            || (sel = CLeftO && (auxv_no_gap a b || raise_twin_dead a b || have_q_other a b || have_twin_dead a b))
+            || (x = CausP && List.mem (CausPco, Cat) arest && List.exists (fun (_, mf, _) -> List.exists (fun (c, _) -> c = QT) mf) b.movers)
+            || (x = TP && List.mem (TPq, Cat) arest && not (List.exists (fun (_, mf, _) -> mf = [(QT, SMinus)]) b.movers))
+            || bare_past_conjunct x arest b
+            || (x = Vt && (vt_form_mismatch arest brest || (sel = CRight && not b.lex)))
+         then [] else
+         let movers = a.movers @ extras in
+         let pending = if not owing then movers else movers @ [((if overt then b.ch else lexical_chain Nil), brest, Used b.sem)] in
+         let rec smc seen = function
+           | [] -> true
+           | (_, ((c, _) as f) :: _, _) :: r when is_licensee f -> not (List.mem c seen) && smc (c :: seen) r
+           | _ :: r -> smc seen r in
+         if not (smc [] pending) || (sel <> Left && npi_starved arest pending)
+            || (match arest with ((WHpl | SG3R | QTG | WHpp | WHc) as c, Pos) :: _ | ((WHpl | SG3R | QTG | NoOf) as c, SPos) :: _ ->
+                    not (List.exists (fun (_, mf, _) -> match mf with (c', _) :: _ -> c' = c | _ -> false) pending)
+                  | _ -> false)
+         then [] else
+         [{ a with ch; feats = (if sel = Left then brest else arest); movers = pending; lex = false }])
+  | _ -> []
+
+let coarse_move a = match a.feats with
+  | (x, p) :: arest when p = Pos || p = SPos ->
+      List.concat (List.mapi (fun k (mc, mf, ms) -> match mf with
+        | (y, l) :: mrest when (case_checks x y arest || npi_case x y arest) && (l = Minus || l = SMinus) ->
+            let others = List.filteri (fun i _ -> i <> k) a.movers in
+            if List.exists (fun (_, sl) -> sl = Minus) mrest then [{ a with feats = arest; movers = others @ [(mc, mrest, ms)] }]
+            else (match yield mc with
+              | Bad -> []
+              | Good my ->
+                let hd_clash = match a.ch.hd, my with Sp (hs, he), Sp (ms, me) -> ms < he && hs < me | _ -> false in
+                let comp_before_hd = match a.ch.hd, my with Sp (_, he), Sp (ms, _) -> ms < he | _ -> false in
+                let spec_after_cmp = match a.ch.cmp, my with Sp (cs, _), Sp (_, me) -> me > cs | _ -> false in
+                let spec = if x = KObj2 || x = KNom2 || x = OCT || hd_clash || spec_after_cmp then [] else
+                  match cat2 my a.ch.spc with Good sp -> [({ a.ch with spc = sp }, true)] | Bad -> [] in
+                let comp = if (x <> KObj && x <> KObj2 && x <> KNom && x <> KNom2 && x <> OCT) || comp_before_hd then [] else
+                  match cat2 a.ch.cmp my with Good c -> [({ a.ch with cmp = c }, false)] | Bad -> [] in
+                let verbal = List.exists (fun f -> f = (VB, Cat) || f = (IngN, Cat) || f = (ByP, Cat)) arest in
+                let movers = if mrest = [] then others else others @ [(lexical_chain Nil, mrest, ms)] in
+                List.map (fun (ch, is_spec) -> { a with ch; feats = arest; movers; shifted = a.shifted || (is_spec && x = KObj && verbal) }) (spec @ comp))
+        | _ -> []) a.movers)
+  | _ -> []
+
+let is_root_clause c = c = ST || c = VP || c = QC || c = JusP || c = VocS
+let spans_root n it =
+  it.movers = [] && not it.shifted
+  && (match it.feats with [(c, Cat)] -> is_root_clause c | _ -> false)
+  && yield it.ch = Good (Sp (0, n))
+
+(* coarse chart size, edges and useful items of the last call *)
+let n_coarse = ref 0 and n_coarse_edges = ref 0 and n_coarse_live = ref 0
+let coarse_useful ~rounds refused ax n =
+  let ids = FeatTbl.create 1024 in
+  let feat_id f = match FeatTbl.find_opt ids f with
+    | Stdlib.Option.Some i -> i | _ -> let i = FeatTbl.length ids in FeatTbl.add ids f i; i in
+  let key = coarse_key feat_id in
+  let seen = KeyTbl.create 8192 in
+  (* parents.(i): the pairs an item was built from, (a, -1) for a unary step *)
+  let parents = ref (Array.make 4096 []) and items = ref (Array.make 4096 (List.hd ax)) and count = ref 0 in
+  let agenda = ref [] in
+  let edges = ref 0 in
+  let add pa pb it =
+    let k = key it in
+    match KeyTbl.find_opt seen k with
+    | Stdlib.Option.Some (-1) -> ()
+    | Stdlib.Option.Some i -> incr edges; if pa >= 0 then (!parents).(i) <- (pa, pb) :: (!parents).(i)
+    | _ ->
+      if refused it then KeyTbl.add seen k (-1) else begin
+        let i = !count in
+        incr count; incr edges;
+        if i >= Array.length !parents then begin
+          parents := Array.append !parents (Array.make i []);
+          items := Array.append !items (Array.make i it) end;
+        KeyTbl.add seen k i; (!items).(i) <- it;
+        if pa >= 0 then (!parents).(i) <- [(pa, pb)];
+        agenda := i :: !agenda end in
+  let dull = Name "coarse" in
+  List.iter (fun it -> add (-1) (-1) { it with sem = dull; presup = Top; herit = Trivial; deriv = DLex }) ax;
+  let tbl () : (selectee * int, int list) Hashtbl.t = Hashtbl.create 512 in
+  let by_cat = tbl () and cat_owing = tbl () and cat_nil = tbl () and cat_start = tbl () and cat_end = tbl () in
+  let sel_head = tbl () and sel_all = tbl () and sel_free = tbl () and sel_start = tbl () and sel_end = tbl () in
+  let get t k = try Hashtbl.find t k with Not_found -> [] in
+  let push t k v = Hashtbl.replace t k (v :: get t k) in
+  let owes rest = List.exists (fun (_, sl) -> sl = Minus) rest in
+  (* an ATB functor meets a left conjunct of its category that ends where it starts and owes the same movers, quantifiers aside (`coarse_atb') *)
+  let atb_sel = KeyTbl.create 256 and atb_cat = KeyTbl.create 256 in
+  let atb_key x pos it = feat_id [(x, Cat)] :: pos :: List.concat_map (fun (c, f) -> [c; f]) (List.sort compare
+    (List.filter_map (fun (c, f, _) -> if f = [(QT, SMinus)] then Stdlib.Option.none else Stdlib.Option.some (chain_code c, feat_id f)) it.movers)) in
+  let aget t k = match KeyTbl.find_opt t k with Stdlib.Option.Some l -> l | _ -> [] in
+  let atb_cats = List.sort_uniq compare (List.concat_map (fun it -> List.filter_map (fun (c, s) -> if s = RightATB then Stdlib.Option.some c else Stdlib.Option.none) it.feats) ax) in
+  let head_sel s = s = CRight || s = CLeft || s = CLeftO in
+  let selects s = match s with Right | Left | CRight | CLeft | CLeftO | RightB | RightO | RightATB | RightQ -> true | _ -> false in
+  let index i = let it = (!items).(i) in match it.feats with
+    | (y, Cat) :: rest ->
+        push by_cat (y, 0) i;
+        if owes rest then push cat_owing (y, 0) i
+        else (match yield it.ch with
+          | Bad -> () | Good Nil -> push cat_nil (y, 0) i
+          | Good (Sp (st, en)) -> push cat_start (y, st) i; push cat_end (y, en) i;
+              if not (List.exists is_licensee rest) && List.mem y atb_cats then (let k = atb_key y en it in KeyTbl.replace atb_cat k (i :: aget atb_cat k)))
+    | (x, RightATB) :: _ ->
+        (match yield it.ch with Good (Sp (st, _)) -> let k = atb_key x st it in KeyTbl.replace atb_sel k (i :: aget atb_sel k) | _ -> ())
+    | (x, s) :: _ when selects s ->
+        push sel_all (x, 0) i;
+        if head_sel s then push sel_head (x, 0) i
+        else (match (if it.lex then it.ch.cmp else it.ch.spc) with
+          | Nil -> push sel_free (x, 0) i
+          | Sp (st, en) -> if it.lex then push sel_start (x, en) i else push sel_end (x, st) i)
+    | _ -> () in
+  let r = ref 0 in
+  while !agenda <> [] && !r < rounds do
+    incr r;
+    let cur = !agenda in agenda := [];
+    List.iter index cur;
+    List.iter (fun i ->
+      let it = (!items).(i) in
+      match it.feats with
+      | (_, (Join | MinusJoin)) :: rest -> add i (-1) { it with feats = rest }
+      | (_, (Pos | SPos)) :: _ -> List.iter (add i (-1)) (coarse_move it)
+      | (x, s) :: _ when selects s ->
+          let go js = List.iter (fun j -> List.iter (add i j) (coarse_merge it (!items).(j))) js in
+          if head_sel s then go (get by_cat (x, 0))
+          else if s = RightATB then (match yield it.ch with Good (Sp (st, _)) -> go (aget atb_cat (atb_key x st it)) | _ -> ())
+          else begin
+            go (get cat_owing (x, 0)); go (get cat_nil (x, 0));
+            match (if it.lex then it.ch.cmp else it.ch.spc) with
+            | Nil -> go (List.filter (fun j -> let b = (!items).(j) in
+                       (match b.feats with _ :: rest -> not (owes rest) | [] -> false) && (match yield b.ch with Good (Sp _) -> true | _ -> false)) (get by_cat (x, 0)))
+            | Sp (st, en) -> if it.lex then go (get cat_start (x, en)) else go (get cat_end (x, st))
+          end
+      | (y, Cat) :: rest ->
+          let go js = List.iter (fun j -> List.iter (add j i) (coarse_merge (!items).(j) it)) js in
+          if owes rest then go (get sel_all (y, 0))
+          else (match yield it.ch with
+            | Bad -> go (get sel_head (y, 0))
+            | Good Nil -> go (get sel_all (y, 0))
+            | Good (Sp (st, en)) ->
+                go (get sel_head (y, 0)); go (get sel_free (y, 0)); go (get sel_start (y, st)); go (get sel_end (y, en));
+                if not (List.exists is_licensee rest) && List.mem y atb_cats then go (aget atb_sel (atb_key y en it)))
+      | _ -> ()) cur
+  done;
+  let live = Bytes.make !count '\000' and nlive = ref 0 in
+  let stack = ref [] in
+  let mark i = if i >= 0 && Bytes.get live i = '\000' then (Bytes.set live i '\001'; incr nlive; stack := i :: !stack) in
+  for i = 0 to !count - 1 do if spans_root n (!items).(i) then mark i done;
+  while !stack <> [] do
+    let i = List.hd !stack in
+    stack := List.tl !stack;
+    List.iter (fun (a, b) -> mark a; mark b) (!parents).(i)
+  done;
+  n_coarse := !count; n_coarse_edges := !edges; n_coarse_live := !nlive;
+  let id it = match KeyTbl.find_opt seen (key it) with Stdlib.Option.Some i -> i | _ -> -1 in
+  ((fun it -> let i = id it in i >= 0 && Bytes.get live i = '\001'),
+   (fun a b it -> let i = id it and ib = (match b with Stdlib.Option.Some b -> id b | _ -> -1) in
+      i >= 0 && List.mem (id a, ib) (!parents).(i)))
+
 (* every item derivable from `words', and the complete ones: full span, no movers, one category feature left *)
 let recognize ?(rounds = 40) lxcn words =
   let n = List.length words in
@@ -1345,7 +1735,19 @@ let recognize ?(rounds = 40) lxcn words =
   let agenda = ref [] and all = ref [] in
   let ax = axioms lxcn words in
   let starved = if !starve_filter then starved_by ax else (fun _ -> false) in
-  let add it = if not (starved it || pp_mover_behind it || two_wh it) then begin
+  let gapped = if !starve_filter then string_dead ax n else (fun _ -> false) in
+  let refused it = gapped it || starved it || pp_mover_behind it || two_wh it in
+  let whole it = not (refused it) in
+  let (useful, step) =
+    if (!coarse_filter || !coarse_audit) && !starve_filter && ax <> [] then
+      let (u, st) = coarse_useful ~rounds refused ax n in ((if !coarse_audit then whole else u), st)
+    else (whole, fun _ _ _ -> true) in
+  let checked a b out =
+    if !coarse_audit then List.iter (fun it -> if whole it then begin
+      incr n_coarse_checked;
+      if not (step a b it) then (incr n_coarse_missing; coarse_missing := (a, b, it) :: !coarse_missing) end) out;
+    out in
+  let add it = if useful it then begin
     audit_item it;
     if !phase then incr n_key;
     let k = istr it in
@@ -1408,8 +1810,8 @@ let recognize ?(rounds = 40) lxcn words =
     (* candidates by selectee, tried in both directions: the item as functor and as argument *)
     let t_round = if !phase then Sys.time () else 0.0 in
     List.iter (fun a ->
-      List.iter add (tally n_adv_call n_adv_out (advance a));
-      List.iter add (tally n_move_call n_move_out (move a));
+      List.iter add (checked a Stdlib.Option.none (tally n_adv_call n_adv_out (advance a)));
+      List.iter add (checked a Stdlib.Option.none (tally n_move_call n_move_out (move a)));
       (match a.feats with
        (* a is the functor: pair it with items whose category it selects *)
        | (x, s) :: _ when is_selector s ->
@@ -1442,7 +1844,7 @@ let recognize ?(rounds = 40) lxcn words =
                | _ -> false in
              audit_candidates (bucket by_cat x) bk passes (fun b -> merge a b) in
            if !phase then n_bucket_scan := !n_bucket_scan + List.length bk;
-           List.iter (fun b -> List.iter add (tally n_merge_call n_merge_out (merge a b))) bk
+           List.iter (fun b -> List.iter add (checked a (Stdlib.Option.some b) (tally n_merge_call n_merge_out (merge a b)))) bk
        (* a is the argument: pair it with items that select its category *)
        | (y, Cat) :: arest ->
            let bk =
@@ -1474,7 +1876,7 @@ let recognize ?(rounds = 40) lxcn words =
                            | Good _ -> true | Bad -> false)) in
              audit_candidates (bucket by_sel y) bk passes (fun b -> merge b a) in
            if !phase then n_bucket_scan := !n_bucket_scan + List.length bk;
-           List.iter (fun b -> List.iter add (tally n_merge_call n_merge_out (merge b a))) bk
+           List.iter (fun b -> List.iter add (checked b (Stdlib.Option.some a) (tally n_merge_call n_merge_out (merge b a)))) bk
        | _ -> ())) cur;
     if !phase then round_times := (Sys.time () -. t_round) :: !round_times
   done;
