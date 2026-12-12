@@ -51,10 +51,28 @@ type selectee =
   | StatPsl
   (* plural noun with an adnominal numeral, selectable by the definite but not by the null bare-plural determiner *)
   | NplNum
+  (* D305: an adjective as a plural human noun, `the weak', which only the definite selects *)
+  | NplAdj
+  (* D314: a postnominal AP's state predicate, and the same with a PP on it, which alone the noun adjoiner takes *)
+  | ApN
+  | ApNh
+  (* D319: a main verb raised into a null tense, and the licensee it owes `not', which alone selects it *)
+  | TAuxV
+  | NTV
+  (* D320: the imperative's raised verb, and the licensees a verb-raising adjunct twin owes `not', at two stacking levels *)
+  | JAuxV
+  | NTA
+  | NTB
   (* atom predicates (Winter 1998/2011), true of a plurality as a whole rather than distributively *)
   | APredAtom
   | ThanP          (* the `than'-phrase of a comparative *)
   | ThanX          (* `than'+DP before the head raises back over its case-shifted object *)
+  | AsP            (* D317: the standard `as'-phrase of an equative *)
+  | AsX            (* D317: `as'+DP before the head raises back, as ThanX *)
+  | AdjEqP         (* D317: an adjective with its as-phrase, awaiting the equative's first `as' *)
+  | OfInq          (* D327: `of' + DP after `inquire', `hold' (D342) and `become' (D343), which only they select *)
+  | InqC           (* D327: inquire's question, landed after the of-phrase *)
+  | ToCst          (* D327: a controlled `to be AP', which only pretend selects *)
   | UnitP          (* an enumerated unit token: usd, bps, days -- the register's Unit enum *)
   | QtyP           (* a quantity: a predicate of degrees, so bounds and ranges compose over it *)
   | IdentP         (* an open-class identifier: a scale name or a Proportion's numerator/denominator ref *)
@@ -179,6 +197,25 @@ type selectee =
   | CausPset (*causative projection of a set predicate, selected only by the plural Voice entries*)
   | RC (*a relative clause, the category a relativizer projects and a noun adjoins to. *)
   | WH (*the relative-gap licensee, distinct from K so relativization and case movement are independent*)
+  | RCpl (*D322: a subject relative in the present simple whose operator owes SG3R, which only plural heads select*)
+  | WHpl (*D322: the licensee of that operator, which only relativizer_pl checks*)
+  | SG3R (*D322: that operator's agreement, checked only by the present heads' tns_pres_rel twins*)
+  | StatPr (*D351: the present `are' at a singular relative operator, selected only by holder_sg_rel*)
+  | SLvPr (*D351: that Holder's projection, which only the SG3R-checking stative tense twin selects*)
+  | PartPby (*D323: the particle `by', which only the intransitive particle sites select: no particle-object order, no passive participle*)
+  | SLvPq (*D329: an existential clause whose copula has head-moved past `there', for inversion only*)
+  | NowW (*D375: `now' as the specifier of `now that'*)
+  | SoW (*D375: `so' as the specifier of `so that'*)
+  | SoonW (*D375: `soon' in `as soon as'*)
+  | AsSoonW (*D375: `as soon', the specifier of the second `as'*)
+  | IngW (*D375: `while' + participle, which only the while twins of the free-participle sites select*)
+  | IngNpl (*D479: `being' + plural noun, which only a plural subject's participle sites select*)
+  | TAuxQ (*D329: an auxiliary raised for inversion only; agrs_q_only selects it and neg_aux does not*)
+  | TAuxD (*D363: did/does/do in T, selected only by agrs_qd*)
+  | VPQd (*D363: an inverted do-clause, selected only by the QT head over it*)
+  | VPQt (*D363: an inverted clause whose QT quantifier has landed; c_q_closed selects it*)
+  | GapR (*D362: a gapping remnant, subject plus one complement*)
+  | GapL (*D362: the remnant's covert licensee, so the remnant head starves where no and/but occurs*)
   | PartDeg (*D152: a deverbal adjective as its scale's name, which much selects*)
   | MuchP (*D152: much with its participle, awaiting very*)
   | DegW (*D150: a degree word in an attributive adjective's specifier, supplying its relation to the scale*)
@@ -229,6 +266,7 @@ type selectee =
   | VocDP
   | OCT
   | ToCO
+  | BareCO  (* D276: a bare object-control infinitive, `let him go' *)
   | ToCn
   | ToCOn
   | NSG3
@@ -251,6 +289,7 @@ type selectee =
   | TmpY
   | QuoteF
   | QFy
+  | QuoteP  (* D318: a phrase only a quotative selects, `you' + plural noun, `what' + DP *)
   | TmpN
   | TmpNm
   | TmpNe
@@ -273,8 +312,135 @@ type selectee =
   | OrP     (* D177: a disjunction `either' selects *)
   | SCt     (* D177: the clause of `it is ADJ that S' *)
   | SLvPt   (* D177: its copula, before the expletive merges *)
+  | SCr     (* D503: a there-pivot and its relative clause, which only the there-copula over it selects *)
   | AdvTmp  (* D177: a temporal adverb, the only kind an existential's state takes *)
+  | AdvF  (* D271: a temporal frame adverbial, a condition on the runtime of the event the subject is agent of *)
+  | AdvSt  (* D279: an adverb a state takes (again, why, where, degree), so no manner adverb reaches a state (D177) *)
+  | VocS  (* D283: a root clause with a vocative or interjection before it; nothing selects it, so it never embeds *)
+  | NplFew  (* D285: `few' over a plural noun, which only `a' selects *)
+  | OtherR  (* D286: `other' after `each' *)
+  | OneT  (* D420: `one' after `the' *)
+  | TwoT  (* D420: `two' after `the', with no noun *)
+  | AnotherR  (* D286: `another' after `one' *)
+  | SuchN  (* D287: `a N' under `such' *)
+  | BareCN  (* D291: a tenseless clause under do-support's low `not', which only the negated do-question selects *)
+  | PStr  (* D291: a stranded preposition over a caseless DP, which only a prepositional passive participle selects *)
+  | OfF  (* D291: `of' after `full' *)
+  | OfG  (* D301: `of' over a gerund, which only listed nouns and adjectives select *)
+  | IdmFor | IdmBy | IdmAt | IdmOn | IdmIn | IdmTo | IdmInto | IdmWith  (* D297: a bare noun of a listed P+N idiom, which only that preposition selects *)
+  | IdmTake | IdmCatch  (* D342: the noun of a verb-noun idiom (take wing, catch hold of), which only that verb selects *)
+  | IdmOf | IdmMake  (* D359: a bare noun under adnominal `of' (means of escape) or `make' (made answer), only that head selects *)
+  | JustNowA  (* D288: `now' under `just', the frame site *)
+  | JustNowF  (* D288: fronted `now S' under `just' *)
+  | JustAs  (* D288: temporal `as S' under `just' *)
+  | EnoughA  (* D288: postnominal `enough' *)
+  | Nany  (* D289: `any N' under the null NPI existential, which only it selects *)
+  | Nanypl  (* D289: the plural, `any Npl' *)
+  | KNpi  (* D289: NPI any's case, which a verbal or prepositional head checks and a DP-internal one does not *)
+  | NPI  (* D289: the NPI licensee on `any', checked only by negation and question heads *)
+  | KPw  (* D292: placeholder without's case licensor, which checks K and never NPI any's KNpi *)
+  | KNom  (* D348: a nominative pronoun's case, checked by a non-oblique K and never by KObj; as a licensor it lands as KObj does *)
+  | KNom2  (* D348: a licensor checking only KNom, landing in the complement as KObj2 does *)
+  | KGen  (* D501: the case of the general `a N' subject, checked only by agrs_gen *)
+  | TPg  (* D501: the generic present's tense phrase, selected only by agrs_gen *)
+  | KSneg  (* D292: a no-subject's case, checked only by the agrs twin that also licenses an NPI *)
+  | PrtPost  (* D290: an additive particle after the verb phrase, also or too *)
+  | LvPe  (* D296, D460: a passive participle's clause, agent closed and PSV checked, which only a coordinator selects *)
+  | RecN  (* D485: `each other' as the complement of a noun's `to', which only that `to' selects *)
+  | NplRec  (* D485: a plural noun with a reciprocal `to', `enemies to each other', a predicate of the plurality, which only the appositive head selects *)
+  | IngNc  (* D461: two passive participles after a noun, which ing_adjoin_co selects phrasally *)
+  | Vt  (* D462: a transitive verb without its object, which only and_v selects *)
+  | LvPc  (* D460: two LvPe conjuncts, which only been, be and being select *)
+  | TPpc  (* D460: D296's coordination as the right conjunct of a TP coordination *)
+  | TPp  (* D296: a passive TP, the only left conjunct of a coordinated participle *)
+  | EvenW  (* D293: `even' before a subordinator, which only the concessive twins select *)
+  | AndW  (* D293: `and' before yet/still, which only the particle coordinators select *)
+  | CausPq  (* D300: a CausP conjunct closed over its own event, where a quantified object takes scope *)
+  | CausPa  (* D337: a right CausP conjunct with a frame adverb before it, which only the coordinator twins select *)
+  | TmpAw  (* D337: `a while' under `after' *)
+  | IdmKeep | IdmWage | IdmLet  (* D369: the noun of keep guard, wage war, let go of, which only that verb selects *)
+  | IdmFind  (* D467: `out' + a that-clause, which only `find' selects *)
+  | IdmGet | IdmGetOf | IdmGetIn | IdmOff | IdmPoint | IdmTry  (* D439: the particle of a particle idiom (get out, make off, point out), which only that verb selects *)
+  | ToA | WithA  (* D441: `to' or `with' + DP after a listed adjective (useful to, luxuriant with), which only it selects *)
+  | NThe  (* D456: the noun `deep', which only `the' selects *)
+  | FeedG | FeedGpl  (* D456: `ground(s)' under `feeding', one noun *)
+  | ToG  (* D457: `to' over a gerund, which only `accustomed' selects *)
+  | SoAP  (* D458: `so A' with its at/by PP, under the result `that' *)
+  | LvPw  (* D473: a verb phrase with a PP before it, which only an overt modal selects *)
+  | ModPw  (* D473: a modal over LvPw, which only the declarative tense heads select *)
+  | LitW  (* D475: `little' under the adverbial `a little' *)
+  | MsrF | MsrT | AftW  (* D475: `few days', `a few days', and the `afterwards' or `later' a measure precedes *)
+  | ApToP  (* D476: an adjective and its infinitive with a PP between them, before the adjective rises *)
+  | AdvFP  (* D459: a frame adverb with the PP after it *)
+  | WantN  (* D459: the idiom noun `want of N', which `great' and the adnominal `in' select *)
+  | OfBc  (* D370: `of' + DP under `because' *)
+  | WHfor  (* D354: the pied-piped `for xrel' operator's licensee, checked only by `for' over `whom' *)
+  | WHw  (* D354: the same operator's first licensee, checked by `whom' *)
+  | CleftL  (* D354: a cleft's small clause, checked in place by the cleft copula or the cleft `not' *)
+  | WhomC  (* D354: `whom' over its clause, the operator still owed, which only `for' selects *)
+  | SCn  (* D354: a cleft's small clause before `not', which only the cleft negation selects *)
+  | NotOnly  (* D367: `not only', the outer specifier only the `but' coordinators' twins select *)
+  | OnlyW  (* D367: `only' under that `not' *)
+  | PossGer  (* D372: a possessive over a gerund, `his reaching', which only listed P heads and `of' select *)
+  | OfGp  (* D372: `of' over a possessive gerund, which only listed nouns select *)
+  | AtG  (* D372: `at' over a gerund, which only listed emotion nouns select *)
+  | TPpp  (* D382: a TP with a PP before it, which only the right conjunct of a TP coordination selects *)
+  | IngCO  (* D495: a participle on a perception verb's object, landing after it as ToCO does *)
+  | MidO  (* D494: the goal, price or direction between a theme and its purpose infinitive *)
+  | TPsc  (* D478: a closed TP with a subordinate clause or participle before it, which only the right conjunct of a TP coordination selects *)
+  | VPing  (* D383: a VP with a free participle before it, which only `that' selects *)
+  | VocQ  (* D384: a vocative and a root clause as a quote, which only the communicative verbs select *)
+  | DPrw | Prw  (* D421: relative which/whom, which only the P twins select, and that P before the raise *)
+  | BareCI | BareCIN  (* D481: BareC and BareCN with `I' as subject, which only a singular present `do' selects *)
+  | ManyW  (* D484: `many N' under `how', which only that `how' selects *)
+  | DPqw | Pqw  (* D483: an interrogative DP which only the question P twins select, and that P before the raise *)
+  | RsnW | WhRsn  (* D483: `reason' and `what reason', which only that `for' selects *)
+  | HVQ  (* D484: an adjunct twin inverted `have' has risen past, checked only by that `have's tense *)
+  | WHpp  (* D421: a pied-piped PP's licensee, which only the null P-relativizer checks *)
+  | WHc  (* D422: the contact relative's object operator's licensee, checked only by the null contact relativizer *)
+  | SaidW | SaidIs  (* D426: `said' and `is/was said' inside the parenthetical `it is said' *)
+  | SoA  (* D427: `so A' before a result that-clause, which only that `that' selects *)
+  | IfQ  (* D428: an if-clause beside a question, which only the two conditional-question heads select *)
+  | ToQh | ToQ | QTS  (* D449-D450: `to DP' before a quote (ToQh before its head raises), which only to_quote selects; a quote tag before a second quoted clause, which only tag_cont selects *)
+  | QTagI | ThanB | BetPt | EmphA | AdvClO | STw  (* D429-D435: the tag before its quote, than + VP, better p than q, a VP-final emphatic reflexive, an open preposed when-clause and its clause *)
+  | QTagP | QTG | LvPt  (* D408: a tag inside its quote, the covert licensee only split_tag_top checks, and the LvP it adjoins *)
+  | NegTo  (* D308: the low `not' over a to-infinitive, which only the prohibition `be to' selects *)
+  | AblC  (* D385: `able to V' with an open controller, which only the participle `being' selects *)
+  | AbsP  (* D388: an absolute, DP + participle, which only the fronted absolute site selects *)
+  | ApTo  (* D387: an adjective over a to-infinitive, `unable to V', which only the postnominal and fronted AP head selects *)
+  | MuchV  (* D379: verbal `much' awaiting `very' *)
+  | WellF  (* D379: `well' under `full' *)
+  | FoaAll | FoaOf  (* D379: `all' under `of', and `of all' under `first' *)
+  | NlaLong | NlaNot  (* D379: `long' under `not', and `not long' under fronted `afterwards' *)
+  | OfDem | OfDemR  (* D380: `of DP' that only heavy-NP-shifted `demand' selects, before and after it raises *)
+  | OfDep  (* D389: `of DP' that only `deprive' selects *)
+  | NpiIn | NpiThe | NpiBy | NpiAny  (* D390: the first two words of `in the least', `by any means' *)
+  | SudW | SudA | SudOf  (* D391: `sudden', `a sudden', `of a sudden' under `all' *)
+  | HapTo | HapPass  (* D399: `to pass that S' and `pass that S' under `came' *)
+  | NegI  (* D400: imperative `nothing', a licensee only the negative jussive twin checks *)
+  | NextS  (* D400: `next S' under `when' *)
+  | TPq  (* D436: a TP conjunct closed at its own world, where an object no/every takes scope *)
+  | UsedTo | BetP | HadB | PRFB  (* D403: `to VP' under `used', `better VP' under `had', `had better VP', come's be-perfect participle *)
+  | PvFor | PvForR | PvOf | PvOfR  (* D401: the P a verb selects, before and after it raises *)
+  | RflC  (* D452: a reflexive denoting its controller, the object of a participle *)
+  | PStrN | PvAt | PvAtR  (* D455: a stranded P whose DP is the noun a participle modifies; `at' under `get' *)
+  | OboOne | OboBy | OboP | BabBy | BabAnd | MolOrW | MolOr  (* D409: `one by one', `by and by', `more or less' *)
+  | OfMass | BitN  (* D410: `of' + mass noun under `bit', and `bit of N' under `a' *)
+  | ModE | AsCl | AdvEqP  (* D411: `DP could' with the VP elided, `as DP could', `fast as DP could' *)
+  | BeE | OfN | OfNs  (* D442: `DP be' with its predicate elided; D443: a property noun under `of', and its scale *)
+  | OfNno | NoOf  (* D447: `no N' under `of', and the licensee its null negation checks *)
+  | IdmSo | CompD  (* D444: the `so' of `do so'; D445: a comparative awaiting differential `much' *)
+  | DPgm | AmtN | MoreNN | IdmCare  (* D468: a generic bare mass noun as a copular subject; D469: a noun counted by amount only, and `N than N'; D471: `care that S' *)
+  | EXC | VeryN  (* D412: the exclamative wh licensee, and `very N' under `the' *)
+  | TmpNpl | TmpD | TmpNr | RoundW  (* D416: a plural interval noun, `the N' under `all', `N round', and `round' *)
+  | ByCop | CopAdv  (* D391: the noun of `by nature', and the PP that sits between the copula and its complement *)
+  | AdjA  (* D315: an attributive adjective as a phrase, the left conjunct of and_attr *)
+  | NA | NplA | NmassA  (* D315: an adjective over N, Npl, Nmass, the right conjunct of and_attr *)
+  | NegPf  (* D356: the low `not' over the bare perfect, which only the negated modal perfect selects *)
+  | DegAP  (* D489: `so great' before `a N' *)
+  | QtyW  (* D293: quantity `much' under degree too *)
   | DPpivI  (* D179: an event pivot, whose event the existential's clause locates *)
+  | NevPl | DPpivIs | Nst  (* D491: plural event nouns, and their pivot; a state noun only existentials select *)
   | Nev     (* D179: an event noun, a predicate of eventualities *)
   | ItThat  (* D180: `it that S' in `see to it that S' *)
   | ToIt    (* D180: `to it that S' *)
@@ -341,6 +507,7 @@ let selectee_index =
   (VocDP, "VocDP");
   (OCT, "oct");
   (ToCO, "ToCO");
+  (BareCO, "BareCO");
   (ToCn, "ToCn");
   (ToCOn, "ToCOn");
   (NSG3, "nsg3");
@@ -363,6 +530,7 @@ let selectee_index =
   (TmpY, "TmpY");
   (QuoteF, "QuoteF");
   (QFy, "QFy");
+  (QuoteP, "QuoteP");
   (TmpN, "TmpN");
   (TmpNm, "TmpNm");
   (TmpNe, "TmpNe");
@@ -378,9 +546,14 @@ let selectee_index =
   (StatPj, "StatPj");
   (ResC, "ResC");
   (OrP, "OrP");
-  (SCt, "SCt");
+  (SCt, "SCt"); (SCr, "SCr");
   (SLvPt, "SLvPt");
   (AdvTmp, "AdvTmp");
+  (DPgm, "DPgm"); (AmtN, "AmtN"); (MoreNN, "MoreNN"); (IdmCare, "IdmCare");
+  (KGen, "KGen"); (TPg, "TPg");
+  (AdvF, "AdvF"); (AdvSt, "AdvSt"); (VocS, "VocS"); (NplFew, "NplFew"); (OtherR, "OtherR"); (OneT, "OneT"); (TwoT, "TwoT"); (AnotherR, "AnotherR"); (SuchN, "SuchN"); (BareCN, "BareCN"); (BareCI, "BareCI"); (HVQ, "HVQ"); (DPqw, "DPqw"); (Pqw, "Pqw"); (RsnW, "RsnW"); (WhRsn, "WhRsn"); (ManyW, "ManyW"); (BareCIN, "BareCIN"); (PStr, "PStr"); (OfF, "OfF"); (OfG, "OfG"); (IdmFor, "IdmFor"); (IdmBy, "IdmBy"); (IdmAt, "IdmAt"); (IdmOn, "IdmOn"); (IdmIn, "IdmIn"); (IdmTo, "IdmTo"); (IdmInto, "IdmInto"); (IdmWith, "IdmWith"); (IdmTake, "IdmTake"); (IdmCatch, "IdmCatch"); (JustNowA, "JustNowA"); (JustNowF, "JustNowF"); (JustAs, "JustAs"); (EnoughA, "EnoughA"); (Nany, "Nany"); (Nanypl, "Nanypl"); (NPI, "NPI"); (KNpi, "KNpi"); (KSneg, "KSneg"); (KPw, "KPw"); (KNom, "KNom"); (KNom2, "KNom2"); (PrtPost, "PrtPost"); (LvPe, "LvPe"); (LvPc, "LvPc"); (Vt, "Vt"); (IngNc, "IngNc"); (RecN, "RecN"); (NplRec, "NplRec"); (TPpc, "TPpc"); (TPp, "TPp"); (EvenW, "EvenW"); (AndW, "AndW"); (QtyW, "QtyW"); (CausPq, "CausPq"); (CausPa, "CausPa"); (TmpAw, "TmpAw"); (NegTo, "NegTo"); (AblC, "AblC"); (AbsP, "AbsP"); (ApTo, "ApTo"); (MuchV, "MuchV"); (WellF, "WellF"); (FoaAll, "FoaAll"); (FoaOf, "FoaOf"); (NlaLong, "NlaLong"); (NlaNot, "NlaNot"); (OfDem, "OfDem"); (OfDemR, "OfDemR"); (OfDep, "OfDep"); (NpiIn, "NpiIn"); (NpiThe, "NpiThe"); (NpiBy, "NpiBy"); (NpiAny, "NpiAny"); (SudW, "SudW"); (SudA, "SudA"); (SudOf, "SudOf"); (HapTo, "HapTo"); (HapPass, "HapPass"); (NegI, "NegI"); (NextS, "NextS"); (UsedTo, "UsedTo"); (BetP, "BetP"); (HadB, "HadB"); (PRFB, "prfb"); (PvFor, "PvFor"); (PvForR, "PvForR"); (PvOf, "PvOf"); (PvOfR, "PvOfR"); (RflC, "RflC"); (PStrN, "PStrN"); (PvAt, "PvAt"); (PvAtR, "PvAtR"); (OboOne, "OboOne"); (OboBy, "OboBy"); (OboP, "OboP"); (BabBy, "BabBy"); (BabAnd, "BabAnd"); (MolOrW, "MolOrW"); (MolOr, "MolOr"); (OfMass, "OfMass"); (BitN, "BitN"); (ModE, "ModE"); (AsCl, "AsCl"); (AdvEqP, "AdvEqP"); (BeE, "BeE"); (OfN, "OfN"); (OfNs, "OfNs"); (IdmSo, "IdmSo"); (CompD, "CompD"); (EXC, "EXC"); (VeryN, "VeryN"); (QTagP, "QTagP"); (QTG, "QTG"); (LvPt, "LvPt"); (TmpNpl, "TmpNpl"); (TmpD, "TmpD"); (TmpNr, "TmpNr"); (RoundW, "RoundW"); (ByCop, "ByCop"); (CopAdv, "CopAdv"); (AdjA, "AdjA"); (NA, "NA"); (NplA, "NplA"); (NmassA, "NmassA"); (WHfor, "WHfor"); (WhomC, "WhomC"); (WHw, "WHw"); (CleftL, "CleftL"); (SCn, "SCn"); (NotOnly, "NotOnly"); (OnlyW, "OnlyW"); (PossGer, "PossGer"); (OfGp, "OfGp"); (AtG, "AtG"); (TPpp, "TPpp"); (TPsc, "TPsc"); (IngNpl, "IngNpl"); (VPing, "VPing"); (IngCO, "IngCO"); (MidO, "MidO"); (VocQ, "VocQ"); (DPrw, "DPrw"); (Prw, "Prw"); (WHpp, "WHpp"); (WHc, "WHc");
+  (IdmOf, "IdmOf"); (IdmMake, "IdmMake");
+  (NegPf, "NegPf");
   (DPpivI, "DPpivI");
   (Nev, "Nev");
   (ItThat, "ItThat");
@@ -392,6 +565,8 @@ let selectee_index =
   (CausPg, "CausPg");
   (DPev, "DPev");
   (DPevP, "DPevP");
+  (IdmKeep, "IdmKeep"); (IdmWage, "IdmWage"); (IdmLet, "IdmLet"); (OfBc, "OfBc"); (TPq, "TPq"); (OfNno, "OfNno"); (NoOf, "NoOf"); (DegAP, "DegAP"); (NevPl, "NevPl"); (Nst, "Nst"); (DPpivIs, "DPpivIs"); (IdmFind, "IdmFind"); (IdmGet, "IdmGet"); (IdmGetOf, "IdmGetOf"); (IdmGetIn, "IdmGetIn"); (IdmOff, "IdmOff"); (IdmPoint, "IdmPoint"); (IdmTry, "IdmTry"); (ToA, "ToA"); (WithA, "WithA");
+  (NThe, "NThe"); (FeedG, "FeedG"); (FeedGpl, "FeedGpl"); (ToG, "ToG"); (SoAP, "SoAP"); (AdvFP, "AdvFP"); (LvPw, "LvPw"); (ModPw, "ModPw"); (LitW, "LitW"); (MsrF, "MsrF"); (MsrT, "MsrT"); (AftW, "AftW"); (ApToP, "ApToP"); (WantN, "WantN");
   (InfC, "InfC");
   (NegDv, "NegDv");
   (StatPs, "StatPs");
@@ -403,9 +578,23 @@ let selectee_index =
   (RCP, "rcp");
   (ModP, "ModP");
   (NplNum, "NplNum");
+  (NplAdj, "NplAdj");
+  (ApN, "ApN");
+  (ApNh, "ApNh");
+  (TAuxV, "TAuxV");
+  (NTV, "ntv");
+  (JAuxV, "JAuxV");
+  (NTA, "nta");
+  (NTB, "ntb");
   (APredAtom, "APredAtom");
   (ThanP, "ThanP");
   (ThanX, "ThanX");
+  (AsP, "AsP");
+  (AsX, "AsX");
+  (AdjEqP, "AdjEqP");
+  (OfInq, "OfInq");
+  (InqC, "InqC");
+  (ToCst, "ToCst");
   (APred, "APred");
   (StatP, "StatP");
   (StatPco, "StatPco");
@@ -420,6 +609,21 @@ let selectee_index =
   (CausPset, "CausPset");
   (RC, "RC");
   (WH, "wh");
+  (RCpl, "RCpl");
+  (WHpl, "whpl");
+  (SG3R, "sg3r");
+  (StatPr, "StatPr");
+  (SLvPr, "SLvPr");
+  (PartPby, "PartPby");
+  (SLvPq, "SLvPq");
+  (SaidW, "SaidW"); (SaidIs, "SaidIs"); (SoA, "SoA"); (IfQ, "IfQ"); (QTagI, "QTagI"); (ToQh, "ToQh"); (ToQ, "ToQ"); (QTS, "QTS"); (ThanB, "ThanB"); (BetPt, "BetPt"); (EmphA, "EmphA"); (AdvClO, "AdvClO"); (STw, "STw");
+  (NowW, "NowW"); (SoW, "SoW"); (SoonW, "SoonW"); (AsSoonW, "AsSoonW"); (IngW, "IngW");
+  (TAuxQ, "TAuxQ");
+  (TAuxD, "TAuxD");
+  (VPQd, "VPQd");
+  (VPQt, "VPQt");
+  (GapR, "GapR");
+  (GapL, "gapl");
   (CausPco, "CausPco");
   (TPco, "TPco");
   (AdjDeg, "AdjDeg");
@@ -544,6 +748,7 @@ type selector =
   | RightB (*merge on right, but only a complement with no pending movers: a barrier*)
   | RightO (*merge on right, but only a selectee whose string is not empty*)
   | RightATB (*the left conjunct, overt; its movers must match the right conjunct's and are dropped (D144)*)
+  | RightQ (*merge on right, the selectee mentioned: the functor takes the name of its words (D318)*)
   | CRight (*copy to merge on right*)
   | CLeft (*copy to merge on left*)
   (* head movement that refuses a vacuous one: the selectee's head string must be overt *)
@@ -1103,9 +1308,9 @@ let quantify_in_under_event = fun q clause ->
 (* an adnominal quantifier scopes inside its modifier: lam y lam x. phi(x,y) with Q gives lam x. Q(lam y. phi(x,y)); same type guard as the event rule *)
 let quantify_in_under_property = fun q clause ->
   match read_type q, clause with
-  | CF (CF (E, TF), TF), Lambda (E, f) ->
-      (match read_type (f (V "qz")) with
-       | CF (E, TF) -> Lambda (E, function x -> naiveapply q (Lambda (E, function y -> naiveapply (f y) x)))
+  | CF (CF ((E | PE) as qa, TF), TF), Lambda (ca, f) when qa = ca ->
+      (match read_type (f (if ca = PE then PV "xxqz" else V "qz")) with
+       | CF (E, TF) -> Lambda (E, function x -> naiveapply q (Lambda (ca, function y -> naiveapply (f y) x)))
        | _ -> Uncomposed)
   | _ -> Uncomposed
 
@@ -1121,6 +1326,32 @@ let quantify_in_under_two = fun q clause ->
        | _ -> Uncomposed)
   | _ -> Uncomposed
 
+(* D307: CoLoc(x,e) marks a coordinated conjunct's own event x as located as the clause event e *)
+let coloc = "CoLoc"
+let any_node p e = let f = ref false in ignore (map_bottom_up (fun x -> (if not !f && p x then f := true); x) e); !f
+let is_coloc_to v = function T (n, [_; w]) -> n = coloc && w = v | _ -> false
+let rec conj_leaves = function Conj (a, b) -> conj_leaves a @ conj_leaves b | x -> [x]
+let conj_or dflt = function [] -> dflt | c :: cs -> List.fold_left (fun a b -> Conj (a, b)) c cs
+(* at e's existential binder, every conjunct that mentions e and links nothing to it moves onto each CoLoc(x,e) with x for e; the binder, then vacuous, goes *)
+let distribute_coloc e =
+  if not (any_node (function T (n, _) -> n = coloc | _ -> false) e) then e else
+  map_bottom_up (function
+    | Ex (v, b) when any_node (is_coloc_to v) b ->
+        let rec peel = function Ex (u, c) -> let (us, c') = peel c in (u :: us, c') | c -> ([], c) in
+        let (us, c) = peel b in
+        let mentions l = any_node (fun x -> x = v) l and links l = any_node (is_coloc_to v) l in
+        let leaves = conj_leaves c in
+        let conds = List.filter (fun l -> mentions l && not (links l)) leaves in
+        let keep = List.filter (fun l -> links l || not (mentions l)) leaves in
+        let at x = conj_or (Identity (x, x)) (List.map (map_bottom_up (fun y -> if y = v then x else y)) conds) in
+        let place = map_bottom_up (function T (n, [x; w]) when n = coloc && w = v -> at x | y -> y) in
+        let body = conj_or (Identity (v, v)) (List.map place keep) in
+        let rebuilt = List.fold_right (fun u c -> Ex (u, c)) us body in
+        if any_node (fun x -> x = v) rebuilt then Ex (v, rebuilt) else rebuilt
+    (* D460: a coordination that closes its Voice events leaves the clause's Voice binder vacuous *)
+    | Ex (((V _ | PV _) as v), b) when (match read_type v with S | PS -> true | _ -> false) && not (any_node (fun x -> x = v) b) -> b
+    | y -> y) e
+
 (* closes the events inside a quantificational subject's binder, so the subject scopes over <E,t> *)
 let rec close_events_under_binder = fun expr ->
   match expr with
@@ -1133,7 +1364,7 @@ and existential_closure_top = fun expr ->
     | Lambda (PS, f) -> let v = PV (genplurevent 1) in Ex (v, go (f v))
     | Lambda (S,  f) -> let v = V  (genevent 1)     in Ex (v, go (f v))
     | _ -> e
-  in go expr;;
+  in distribute_coloc (go expr);;
 
 (*Outputs ASCII symbols*)
 let ftrtostr = function 
@@ -1143,6 +1374,7 @@ let ftrtostr = function
   | (slee,RightB) -> "=|"^(List.assoc slee selectee_index)^"(r)"
   | (slee,RightO) -> "=o"^(List.assoc slee selectee_index)^"(r)"
   | (slee,RightATB) -> "=atb"^(List.assoc slee selectee_index)^"(r)"
+  | (slee,RightQ) -> "=q"^(List.assoc slee selectee_index)^"(r)"
   | (slee,CLeftO) -> "=<o"^(List.assoc slee selectee_index)
   | (slee,CLeft) ->  "<="^(List.assoc slee selectee_index)^"(r)"
   | (slee,CRight) ->  "=>"^(List.assoc slee selectee_index)^"(r)"
@@ -1161,6 +1393,7 @@ let ftrtotex = function
   | (slee,RightB) -> "$=\\!|$"^(List.assoc slee selectee_index)^"$(\\textsf{r})$"
   | (slee,RightO) -> "$=_o$"^(List.assoc slee selectee_index)^"$(\\textsf{r})$"
   | (slee,RightATB) -> "$=_{atb}$"^(List.assoc slee selectee_index)^"$(\\textsf{r})$"
+  | (slee,RightQ) -> "$=_q$"^(List.assoc slee selectee_index)^"$(\\textsf{r})$"
   | (slee,CLeftO) -> "$=\\!<_{o}$"^(List.assoc slee selectee_index)
   | (slee,CLeft) ->  "$\\Leftarrow$"^(List.assoc slee selectee_index)^
     "$(\\textsf{r})$"
@@ -1304,12 +1537,20 @@ if tree=stree then newstree else
   | RNode (t1,t2) -> RNode (replstree t1 stree newstree,replstree t2 stree newstree)
   | LNode (t1,t2) -> LNode (replstree t1 stree newstree,replstree t2 stree newstree);;
 
+(* D348: heads whose (K,Pos) checks an object's case, so it never checks a nominative's KNom *)
+let oblique_case_cats = [P; PA; BhfOf; ForP; AGRIO; LApplP; SubVP; ToQh]
+let oblique_case_site rest = List.exists (fun c -> List.mem (c, Cat) rest) oblique_case_cats
+(* licensor x checks licensee y, rest being the licensor's features after x; Recognize.move uses the same rule *)
+let case_checks x y rest =
+  y = x || ((x = KObj || x = KObj2 || x = KPw) && y = K)
+  || (x = KNom2 && y = KNom) || (x = K && y = KNom && not (oblique_case_site rest))
+
 (*Find unique matching maximal projection if available*)
 let moving_term = fun tr selctr -> 
 (* a KObj or KObj2 licensor matches a K licensee; Recognize.move and switch_to_minus need the same rule *)
 let matchposmin = fun lftr rftr -> match (lftr,rftr) with
-  | ((a,Minus)::_,(b,selctr)::_) ->  a = b || ((b = KObj || b = KObj2) && a = K)
-  | ((a,SMinus)::_,(b,selctr)::_) ->  a = b || ((b = KObj || b = KObj2) && a = K)
+  | ((a,Minus)::_,(b,selctr)::rest) ->  case_checks b a rest
+  | ((a,SMinus)::_,(b,selctr)::rest) ->  case_checks b a rest
   |_-> false in
 let rec findminus = fun tree stree -> 
 match (tree,(head tree), (head stree)) with    
@@ -1335,6 +1576,8 @@ let switch_to_minus = fun ftr -> match ftr with
   (* KObj licenses a DP's K; lib/recognize.ml carries the same rule, and a feature added to one parser must be added to both *)
   | (KObj,Pos) -> (K,Minus)
   | (KObj2,Pos) -> (K,Minus)
+  | (KPw,Pos) -> (K,Minus)
+  | (KNom2,Pos) -> (KNom,Minus)
   | (a,Pos) -> (a,Minus)
   | (a,SPos) -> (a,SMinus)
   |_-> raise FailedMove;;

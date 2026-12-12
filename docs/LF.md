@@ -77,6 +77,22 @@ Three markers mean something did not compose. They should never appear in a repo
 | `Dox(s, w)` | `w` is a doxastic alternative of the attitude state `s` |
 | `Res(s, r)` | `r` is the result state of `s` |
 | `Meas(Old, s, n)` | the measure of `s` on the scale `Old` is `n` |
+| `Acc(s, w)`, `Epi(s, w)` | `w` is a circumstantially accessible, or epistemic, alternative of the event `s` |
+| `Con(s, w)` | `w` is compatible with the content of the speech event `s` |
+| `Ful(s, w)` | in `w` the commitment or command `s` is fulfilled |
+| `Pret(s, w)` | `w` is compatible with what is pretended in `s` |
+| `Percept(s, s')` | the eventuality `s'` is perceived in `s` |
+| `InOcc(x, s)` | `x` takes part in the occasion `s` that a generic or habitual quantifies over |
+| `Closer(w, u, v)` | `u` is closer to `w` than `v` is (Lewis's comparative similarity) |
+| `MannerLike(s, s')` | `s` is like `s'` in manner |
+| `Fel(s, w)` | `w` is compatible with what the experiencer of the state `s` feels |
+| `Ben(s, x)` | `x` is the beneficiary of `s` |
+| `Onset(s, s')` | `s` is the beginning of `s'` |
+| `Inch(s)` | `s` is a change of state |
+| `Utters(s, "…")` | in `s` the quoted words are uttered; their content is not composed |
+
+A relation with no entry here and no clause in `lib/eval.ml` is uninterpreted: `By(s, x)`, `At(s, x)`
+and the other prepositions record what the sentence says and carry no further meaning postulate.
 
 A clause's tense appears as `Tau(s,i) & Within(i,t) & Prec(t,now)`: the eventuality's trace lies
 within a topic interval `t` that precedes the utterance. The topic interval is free; a model and an

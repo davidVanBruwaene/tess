@@ -41,7 +41,7 @@ let rec show_deriv d (it : Recognize.item) =
   | Recognize.DMerge (a, b, br) ->
       let bn = match br with
         | Recognize.BComposed -> "compose" | Recognize.BKeepA -> "keep-functor"
-        | Recognize.BTrace t -> "trace:" ^ t in
+        | Recognize.BTrace t -> "trace:" ^ t | Recognize.BMention w -> "mention:" ^ w in
       Printf.printf "%sMERGE[%s] %s\n" pad bn (Recognize.chstr it.Recognize.ch);
       if d < 12 then (show_deriv (d + 1) a; show_deriv (d + 1) b)
 

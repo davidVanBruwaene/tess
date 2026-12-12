@@ -1,6 +1,6 @@
 # TESS — Type-Evaluating Semantic System
 
-**David Van Bruwaene** · version 0.7.0
+**David Van Bruwaene** · version 0.8.0
 
 TESS parses English sentences with a Minimalist Grammar and composes, for each reading, an
 event-semantic logical form with two coordinates: what the sentence asserts and what it
@@ -12,7 +12,7 @@ $ tess parse "the lion relaxed"
 the lion relaxed
   1 reading
 
-  [1] E s_{336} (E s_{337} (((Agent(s_{336},the x_{224}[lion(x_{224})]) & (relax(s_{337}) & cause({s_{336}},s_{337}))) & ...
+  [1] E s_{955} (E s_{956} (((Agent(s_{955},the x_{443}[lion(x_{443})]) & (relax(s_{956}) & cause({s_{955}},s_{956}))) & ...
       presupposes: nothing
 ```
 
@@ -28,6 +28,27 @@ the lion relaxed
   - plural types and an interpretation of plurality (v0.5's plural constructors had none);
   - tense, modal and degree semantics;
   - an evaluator over finite models.
+
+## New in 0.8.0
+
+The fragment grew. Newly covered, among others:
+
+- counterfactuals: *if the lion were alive he would relax*, *if he had been alive he would have relaxed*, *he relaxed as if he were dead*
+- questions: *why did the lion relax*, *what reason had he*, embedded questions, prepositional phrases fronted in relatives
+- coordination of verbs over one object (*the fox saw and seized the prey*), gapping, and quantifiers inside one conjunct
+- participial and subordinate clauses before, inside and after the main clause, with a plural controller where the main clause has a plural subject
+- infinitives whose subject is the main clause's object (*they gave them an eel to govern them*), and *see* with a participle (*he saw him leaping*)
+- *would* under a past attitude (*he said that he would relax*), placed after the attitude event
+- a general reading beside the existential one for a present-tense *a N* subject (*a lion is strong*)
+- existential sentences with event nouns and relative clauses: *there was no battle*, *there are creatures who relax*
+- direct quotation, with the tag before, inside or after the quote
+- degrees: equatives, *so A that S*, *so great a beast*, *much A-er than*, *more N than N*
+- reflexives in the first and second person and under participles, *himself and his hens*
+- contact relatives (*the company he keeps*), apposition (*these robbers the cranes*), *we lions*, and the pronoun *one*
+- about 180 more nouns, verbs and adjectives
+
+A count of readings is not a claim that each reading is right. The fragment still gives some sentences a reading they do not have
+in English, and some the wrong reading only.
 
 ## Build and test
 

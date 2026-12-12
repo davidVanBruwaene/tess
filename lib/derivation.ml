@@ -56,6 +56,7 @@ let index_of target outs =
 
 (* write: replays as it goes, so every index it records is one the reader will meet *)
 let rec of_item lxcn words (it : item) : t * item =
+  set_surface words;
   match it.deriv with
   | DLex ->
     (match it.ch.hd with
@@ -83,6 +84,7 @@ let rec of_item lxcn words (it : item) : t * item =
 
 (* replay: Error names the first node that cannot be built, outermost path last *)
 let rec replay lxcn words (d : t) : (item, string) result =
+  set_surface words;
   let pick what outs j =
     if j >= 0 && j < List.length outs then Ok (List.nth outs j)
     else Error (Printf.sprintf "%s: index %d, but only %d outputs" what j (List.length outs)) in

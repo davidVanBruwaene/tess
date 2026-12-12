@@ -675,6 +675,7 @@ and eval m g e = match e with
   | Tess.T ("DLess", _) when m.degs = [] -> T1
   | Tess.T ("DStnd", _) when m.degs = [] -> T1
   | Tess.T ("DLeq", _)  when m.degs = [] -> T1
+  | Tess.T ("DDiff", _) when m.degs = [] -> T1
   (* Dox(e,w): w is among DOX*(e); Bst(e,w): w is among its best worlds under bul(e), von Fintel 1999 (45); no DOX* is star; no worlds declared is not about modality *)
   | Tess.T (("Dox" | "Bst"), _) when m.worlds = [] -> T1
   | Tess.T ("Dox", [e; w]) ->
